@@ -1,0 +1,570 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MindCare AI — Clinical Mental Health Companion & Diagnostic Engine</title>
+    <meta name="description" content="MindCare AI is an evidence-based clinical intelligence platform combining BERT diagnostic classification, Polyvagal theory, CBT, DBT, and ByeByePanic somatic desensitization." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="icon" type="image/svg+xml" href="/mindcare-icon.svg" />
+  </head>
+  <body class="theme-dark">
+    <!-- Top Navigation Header -->
+    <header class="app-header" id="appHeader">
+      <div class="header-left">
+        <div class="brand-logo" id="brandLogo">
+          <div class="logo-icon-wrap">
+            <svg class="logo-svg" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="16" cy="16" r="14" stroke="url(#logo-grad)" stroke-width="2.5" opacity="0.8" />
+              <path d="M7 16h4l2.5-5 5 10 3-7 2.5 3h4" stroke="url(#logo-grad)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+              <defs>
+                <linearGradient id="logo-grad" x1="4" y1="4" x2="28" y2="28" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#2dd4bf" />
+                  <stop offset="0.5" stop-color="#38bdf8" />
+                  <stop offset="1" stop-color="#818cf8" />
+                </linearGradient>
+              </defs>
+            </svg>
+            <span class="pulse-ring"></span>
+          </div>
+          <div class="brand-text">
+            <span class="brand-title">MindCare <span class="gradient-text">AI</span></span>
+            <span class="brand-tag">PSYCHIATRIC INTAKE & PROTOCOL CORE</span>
+          </div>
+        </div>
+
+        <div class="system-status-chip" id="systemStatusChip" title="Real-time Gateway Connection">
+          <span class="status-dot" id="statusDot"></span>
+          <span class="status-label" id="statusLabelText">Checking Gateway...</span>
+          <span class="status-latency" id="statusLatencyText">--ms</span>
+        </div>
+      </div>
+
+      <nav class="header-nav">
+        <button class="nav-tab-btn active" id="navChatBtn" data-view="chatView">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span>Clinical Session</span>
+        </button>
+        <button class="nav-tab-btn" id="navBreathingBtn" data-view="breathingModal">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 18a8 8 0 1 1 8-8 8 8 0 0 1-8 8z"/><path d="M12 6v6l4 2"/></svg>
+          <span>Somatic Reset</span>
+        </button>
+        <button class="nav-tab-btn" id="navPatientDashboardBtn" data-view="patientDashboardView">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          <span>Patient Mood Tracker</span>
+        </button>
+        <button class="nav-tab-btn" id="navTherapistPortalBtn" data-view="therapistPortalView">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span>Therapist Portal</span>
+        </button>
+        <button class="nav-tab-btn" id="navDisclaimerBtn" title="Important Clinical & Safety Disclaimer">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          <span>Clinical Disclaimer</span>
+        </button>
+        <button class="nav-emergency-btn" id="navEmergencyBtn" title="Immediate Crisis Helplines">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+          <span>Helplines (112)</span>
+        </button>
+      </nav>
+    </header>
+
+    <!-- Emergency Crisis Sticky Top Alert Banner (Hidden by default, triggered on critical detection) -->
+    <div class="emergency-banner hidden" id="emergencyBanner" role="alert">
+      <div class="emergency-content">
+        <div class="emergency-badge">
+          <span class="alert-beacon"></span>
+          <span>IMMEDIATE SAFETY SUPPORT</span>
+        </div>
+        <p class="emergency-text">
+          You are not alone. Please reach out right now to free, confidential 24/7 care:
+          <strong>iCall (9152987821)</strong> &bull; 
+          <strong>Vandrevala (1860-2662-345)</strong> &bull; 
+          <strong>Emergency (112)</strong>
+        </p>
+        <div class="emergency-actions">
+          <a href="tel:9152987821" class="emergency-call-btn">Call iCall</a>
+          <a href="tel:112" class="emergency-call-btn call-primary">Call 112</a>
+          <button class="emergency-dismiss-btn" id="dismissEmergencyBtn" title="Acknowledge banner">&times;</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Workspace Container (Chat + Clinical Panel) -->
+    <main class="app-workspace" id="mainWorkspace">
+      <!-- Left Column: Patient Chatbot & Live Treatment Engine -->
+      <section class="chat-section" aria-label="Interactive Clinical Chat">
+        <!-- Chat Messages Container -->
+        <div class="chat-messages-container" id="chatMessagesContainer">
+          <!-- Initial Welcome Card (Psychiatric Consultation Intake Flow) -->
+          <div class="message-card system-welcome" id="welcomeMessageCard">
+            <div class="welcome-header">
+              <div class="welcome-icon">🧠</div>
+              <div>
+                <h2>MindCare AI Psychiatric Intake Consultation</h2>
+                <p class="welcome-sub">Step-by-step clinical dialogue, DSM-5 symptom inquiry, and tailored therapeutic intervention</p>
+              </div>
+            </div>
+            
+            <!-- Research & Educational Prototype Notice Callout -->
+            <div class="clinical-notice-box">
+              <div class="notice-icon">⚠️</div>
+              <div class="notice-text">
+                <strong>Research & Educational Prototype Notice:</strong>
+                Outputs from this AI system are experimental classifications and do <strong>not</strong> constitute a clinical diagnosis or medical advice. Crisis checks rely on automated heuristics and cannot guarantee safety. For emergency support, call <strong>112</strong> immediately.
+              </div>
+            </div>
+
+            <!-- Real Psychiatric Intake Process Explanation -->
+            <div class="consultation-flow-guide">
+              <div class="flow-step-item active" id="flowStep1Badge">
+                <span class="step-num">1</span>
+                <div>
+                  <strong>Chief Complaint & Empathic Listening</strong>
+                  <span>Share your thoughts, physical sensations, or distress in your own words.</span>
+                </div>
+              </div>
+              <div class="flow-step-item" id="flowStep2Badge">
+                <span class="step-num">2</span>
+                <div>
+                  <strong>In-Chat Symptom & Criteria Screening</strong>
+                  <span>We'll explore your sleep, panic triggers, duration, and feelings conversationally.</span>
+                </div>
+              </div>
+              <div class="flow-step-item" id="flowStep3Badge">
+                <span class="step-num">3</span>
+                <div>
+                  <strong>Diagnostic Synthesis & Protocol</strong>
+                  <span>Once clear, we'll formulate your clinical condition and guide you through somatic exercises and curated videos.</span>
+                </div>
+              </div>
+            </div>
+
+            <p class="welcome-prompt-callout">
+              Please take a deep breath and tell me: what has been happening in your mind and body lately?
+            </p>
+          </div>
+        </div>
+
+        <!-- Typing Indicator -->
+        <div class="typing-indicator hidden" id="typingIndicator">
+          <span class="typing-dot"></span>
+          <span class="typing-dot"></span>
+          <span class="typing-dot"></span>
+          <span class="typing-text" id="typingIndicatorText">MindCare AI is listening and formulating clinical response...</span>
+        </div>
+
+        <!-- Chat Input Bar -->
+        <div class="chat-input-wrapper">
+          <div class="input-card">
+            <textarea
+              id="chatInput"
+              class="chat-textarea"
+              placeholder="Describe what you are experiencing in your body, thoughts, or emotions in your own words..."
+              rows="1"
+            ></textarea>
+            <div class="input-actions">
+              <button
+                type="button"
+                class="voice-btn"
+                id="voiceInputBtn"
+                title="Voice Input (Speech-to-Text)"
+                aria-label="Voice input"
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+                  <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                  <line x1="12" y1="19" x2="12" y2="23"/>
+                  <line x1="8" y1="23" x2="16" y2="23"/>
+                </svg>
+                <span class="voice-wave hidden" id="voiceWave">
+                  <span></span><span></span><span></span>
+                </span>
+              </button>
+              <button
+                type="button"
+                class="send-btn"
+                id="sendBtn"
+                aria-label="Send message"
+              >
+                <span>Send</span>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="22" y1="2" x2="11" y2="13"/>
+                  <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+          <div class="input-disclaimer">
+            ⚠️ <strong>Clinical Notice:</strong> MindCare AI is an experimental supportive prototype, not a certified medical or diagnostic device. Outputs do not constitute clinical diagnoses. Crisis checks rely on heuristics and do not guarantee safety. In an emergency, call 112 immediately.
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Column: Real-time Clinical Intelligence & Metrics Panel -->
+      <aside class="metrics-panel" aria-label="Clinical Metrics Dashboard">
+        <!-- Intake Phase Indicator Card -->
+        <div class="panel-card consultation-phase-card">
+          <div class="panel-card-header">
+            <h3>Consultation Phase</h3>
+            <span class="pulse-indicator live" id="intakePhasePill">STAGE 1: INTAKE</span>
+          </div>
+          <div class="intake-stage-tracker" id="intakeStageTracker">
+            <div class="stage-step-pill active" id="pillStage1">1. Exploration</div>
+            <div class="stage-step-pill" id="pillStage2">2. In-Chat Criteria</div>
+            <div class="stage-step-pill" id="pillStage3">3. Formulation</div>
+            <div class="stage-step-pill" id="pillStage4">4. Intervention</div>
+          </div>
+          <p class="phase-description" id="phaseDescriptionText">
+            Actively exploring chief complaint, symptom onset, and somatic sensations through empathetic clinical inquiry.
+          </p>
+        </div>
+
+        <!-- Active Diagnostic Overview Card -->
+        <div class="panel-card diagnostic-card" id="diagnosticCard">
+          <div class="panel-card-header">
+            <h3>Diagnostic State</h3>
+            <span class="pulse-indicator live" id="liveDiagStatus">ASSESSING</span>
+          </div>
+
+          <div class="diagnostic-row">
+            <span class="diag-label">Identified Condition:</span>
+            <span class="diag-value condition-badge" id="diagConditionBadge">Awaiting Intake</span>
+          </div>
+
+          <div class="diagnostic-row">
+            <span class="diag-label">Diagnostic Confidence:</span>
+            <div class="confidence-bar-wrap">
+              <div class="confidence-bar" id="confidenceBar"></div>
+              <span class="confidence-text" id="confidenceText">20%</span>
+            </div>
+          </div>
+
+          <div class="diagnostic-row">
+            <span class="diag-label">Severity Level:</span>
+            <span class="severity-pill" id="diagSeverityPill">EXPLORING</span>
+          </div>
+
+          <div class="diagnostic-row">
+            <span class="diag-label">Autonomic State:</span>
+            <span class="polyvagal-pill" id="diagPolyvagalPill">BASELINE EVAL</span>
+          </div>
+        </div>
+
+        <!-- Polyvagal Gauge Card -->
+        <div class="panel-card polyvagal-card">
+          <div class="panel-card-header">
+            <h3>Autonomic Nervous System</h3>
+            <span class="info-tooltip" title="Polyvagal Theory describes how our nervous system shifts between safety, fight-or-flight, and shutdown.">ℹ️</span>
+          </div>
+          <div class="polyvagal-visual" id="polyvagalVisual">
+            <div class="vagal-zone ventral active" id="zoneVentral">
+              <div class="zone-icon">🌿</div>
+              <div class="zone-info">
+                <strong>Ventral Vagal</strong>
+                <span>Safe, Social, Regulated</span>
+              </div>
+            </div>
+            <div class="vagal-zone sympathetic" id="zoneSympathetic">
+              <div class="zone-icon">⚡</div>
+              <div class="zone-info">
+                <strong>Sympathetic</strong>
+                <span>Fight / Flight / Racing Heart</span>
+              </div>
+            </div>
+            <div class="vagal-zone dorsal" id="zoneDorsal">
+              <div class="zone-icon">❄️</div>
+              <div class="zone-info">
+                <strong>Dorsal Vagal</strong>
+                <span>Freeze / Numb / Shutdown</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- In-Chat Diagnostic Assessment Card (Replaces separate manual quiz modal) -->
+        <div class="panel-card assessments-card">
+          <div class="panel-card-header">
+            <h3>In-Chat Criteria Screened</h3>
+            <span class="badge-mini" id="criteriaStatusBadge">Conversationally Screened</span>
+          </div>
+          <p class="scorecard-subtext">Clinical criteria are evaluated dynamically within your conversation turns:</p>
+          <div class="score-meters">
+            <div class="score-meter-item">
+              <div class="score-header">
+                <span>Depressive Criteria (PHQ-9)</span>
+                <span class="score-val" id="phq9ScoreVal">0 / 27</span>
+              </div>
+              <div class="meter-bar-track">
+                <div class="meter-bar-fill phq9" id="phq9MeterFill" style="width: 0%"></div>
+              </div>
+              <span class="score-label" id="phq9Label">Evaluating in chat...</span>
+            </div>
+
+            <div class="score-meter-item">
+              <div class="score-header">
+                <span>Anxiety Criteria (GAD-7)</span>
+                <span class="score-val" id="gad7ScoreVal">0 / 21</span>
+              </div>
+              <div class="meter-bar-track">
+                <div class="meter-bar-fill gad7" id="gad7MeterFill" style="width: 0%"></div>
+              </div>
+              <span class="score-label" id="gad7Label">Evaluating in chat...</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Active Coping Tool Quick-Launch Card -->
+        <div class="panel-card quick-exercise-card">
+          <div class="panel-card-header">
+            <h3>Somatic Breath Tool</h3>
+            <span class="badge-mini">Shaan Kassam Protocol</span>
+          </div>
+          <p class="exercise-card-desc">Rapidly reset your autonomic nervous system using the double-inhale Physiological Sigh.</p>
+          <button class="exercise-launch-btn" id="launchSighBtn">
+            <span class="btn-icon">🫁</span>
+            <span>Start Physiological Sigh Guide</span>
+          </button>
+        </div>
+
+        <!-- Indian Helpline Directory -->
+        <div class="panel-card helpline-directory-card">
+          <div class="panel-card-header">
+            <h3>Emergency Directory</h3>
+            <span class="badge-helpline">24/7 Free</span>
+          </div>
+          <ul class="helpline-list">
+            <li>
+              <span>iCall Psychosocial</span>
+              <a href="tel:9152987821">9152987821</a>
+            </li>
+            <li>
+              <span>Vandrevala Foundation</span>
+              <a href="tel:18602662345">1860-2662-345</a>
+            </li>
+            <li>
+              <span>NIMHANS Helpline</span>
+              <a href="tel:08046110007">080-46110007</a>
+            </li>
+            <li>
+              <span>National Emergency</span>
+              <a href="tel:112" class="emergency-bold">112</a>
+            </li>
+          </ul>
+        </div>
+      </aside>
+    </main>
+
+    <!-- Patient Longitudinal Mood Dashboard View (Phase 4 View) -->
+    <section class="page-view hidden" id="patientDashboardView">
+      <div class="dashboard-grid">
+        <div class="panel-card-header">
+          <div>
+            <h2>Patient Longitudinal Mood Tracker</h2>
+            <p>Weekly sentiment polarity curves, autonomic state history, and clinical score progress</p>
+          </div>
+          <button class="btn-primary" id="exportClinicalReportBtn">🖨️ Export Clinical Summary (PDF)</button>
+        </div>
+
+        <!-- Regulatory Notice for Patient Mood Tracker -->
+        <div class="clinical-notice-box" style="margin-bottom: 0.5rem;">
+          <div class="notice-icon">ℹ️</div>
+          <div class="notice-text">
+            <strong>Informational Tracking Notice:</strong> Mood scores and sentiment polarity curves are calculated from self-reported inputs and linguistic heuristics. They do not constitute formal psychiatric evaluations or clinical outcome guarantees.
+          </div>
+        </div>
+
+        <!-- KPI Hero Cards -->
+        <div class="dashboard-hero-cards">
+          <div class="kpi-card">
+            <span class="kpi-title">Current PHQ-9 (Depression)</span>
+            <span class="kpi-value" id="kpiPhq9Val">9 / 27</span>
+            <span class="kpi-subtext" id="phq9DropIndicator">🎯 Significant Improvement (9 pt drop)</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-title">Breathwork & Somatic Streak</span>
+            <span class="kpi-value" id="kpiStreakVal">4 Days</span>
+            <span class="kpi-subtext">Vagal brake habit forming</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-title">Weekly Sentiment Trajectory</span>
+            <span class="kpi-value">+0.65</span>
+            <span class="kpi-subtext">Strong positive polarity shift</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-title">Primary Dominant State</span>
+            <span class="kpi-value" style="font-size: 1.35rem; color: #10b981;">VENTRAL VAGAL</span>
+            <span class="kpi-subtext">72% regulated over 7 days</span>
+          </div>
+        </div>
+
+        <!-- Weekly Sentiment Curve Card -->
+        <div class="chart-card">
+          <div class="chart-header">
+            <h3>7-Day Longitudinal Sentiment Polarity Curve</h3>
+            <div class="chart-legend">
+              <div class="legend-item"><span class="legend-dot sentiment"></span> Sentiment Polarity (-1.0 to +1.0)</div>
+              <div class="legend-item"><span class="legend-dot phq9"></span> Vagal Regulated Threshold</div>
+            </div>
+          </div>
+          <div class="svg-chart-container" id="moodChartSvgContainer">
+            <!-- Rendered by dashboard.js -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Therapist Clinical Portal View (Phase 4 View) -->
+    <section class="page-view hidden" id="therapistPortalView">
+      <div class="therapist-portal-container">
+        <div class="panel-card-header">
+          <div>
+            <h2>Therapist Clinical Portal & Risk Triage</h2>
+            <p>Audited clinical triaging across registered patients, crisis alerts, and symptom severity</p>
+          </div>
+        </div>
+
+        <!-- Explicit Clinical Disclaimer Banner for Therapists -->
+        <div class="clinical-notice-box" style="border-color: rgba(245, 158, 11, 0.4); background: rgba(245, 158, 11, 0.08);">
+          <div class="notice-icon" style="color: #fbbf24;">⚠️</div>
+          <div class="notice-text" style="color: #fef3c7;">
+            <strong>CLINICAL DECISION SUPPORT NOTICE (NON-DIAGNOSTIC):</strong>
+            All risk categories (Normal, Mild, Moderate, Severe, Critical) and crisis flags are algorithmic outputs derived from text heuristics and BERT classification. This repository provides no evidence of prospective clinical trial validation or SaMD certification. These indicators MUST NOT replace independent licensed psychiatric assessment, suicide risk assessment protocols, or clinical judgment.
+          </div>
+        </div>
+
+        <div class="triage-table-card">
+          <table class="triage-table">
+            <thead>
+              <tr>
+                <th>Patient ID</th>
+                <th>Condition</th>
+                <th>Risk Triage</th>
+                <th>Scores</th>
+                <th>Autonomic State</th>
+                <th>Crisis Status</th>
+                <th>Last Active</th>
+              </tr>
+            </thead>
+            <tbody id="therapistTriageTableBody">
+              <!-- Populated by dashboard.js -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Somatic Breathing Practice Modal -->
+    <div class="modal-overlay hidden" id="breathingModal" role="dialog" aria-modal="true">
+      <div class="modal-container breathing-modal-container">
+        <div class="modal-header">
+          <h3>Physiological Sigh (Rapid Vagal Reset)</h3>
+          <button class="modal-close-btn" id="closeBreathingModalBtn">&times;</button>
+        </div>
+        <div class="breathing-content">
+          <p class="breathing-sub">Follow the visual pulse: 1st Inhale through nose &rarr; Sharp 2nd sip &rarr; Long slow exhale through mouth.</p>
+          
+          <div class="breathing-orb-container">
+            <div class="breathing-orb" id="breathingOrb">
+              <div class="orb-core">
+                <span class="orb-instruction" id="orbInstructionText">Ready</span>
+                <span class="orb-timer" id="orbTimerText"></span>
+              </div>
+              <div class="orb-ring ring-1"></div>
+              <div class="orb-ring ring-2"></div>
+            </div>
+          </div>
+
+          <div class="breathing-stats">
+            <span>Completed Cycles: <strong id="breathCycleCount">0</strong> / 4</span>
+          </div>
+
+          <div class="breathing-controls">
+            <button class="btn-primary" id="startBreathPracticeBtn">Start Breathing Cycle</button>
+            <button class="btn-secondary" id="stopBreathPracticeBtn">Stop</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Crisis Helpline Modal (Opened by Nav Helplines button) -->
+    <div class="modal-overlay hidden" id="crisisAlertModal" role="dialog" aria-modal="true">
+      <div class="modal-container" style="max-width: 520px; border-color: rgba(239, 68, 68, 0.4);">
+        <div class="modal-header" style="background: rgba(127, 29, 29, 0.3);">
+          <div style="display: flex; align-items: center; gap: 0.5rem;">
+            <span class="alert-beacon"></span>
+            <h3 style="color: #fca5a5;">24/7 Immediate Crisis Helplines</h3>
+          </div>
+          <button class="modal-close-btn" id="closeCrisisModalBtn">&times;</button>
+        </div>
+        <div class="modal-body" style="gap: 1rem;">
+          <p style="color: #fecaca; font-size: 0.92rem; line-height: 1.5;">
+            If you are in distress, feeling overwhelmed, or experiencing thoughts of self-harm, please reach out to caring, trained counselors immediately. All calls are free and confidential.
+          </p>
+          <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+            <div style="display: flex; align-items: center; justify-content: space-between; padding: 0.85rem 1rem; background: rgba(30, 41, 59, 0.6); border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.08);">
+              <div>
+                <strong style="display: block; color: #fff;">iCall Psychosocial Helpline</strong>
+                <span style="font-size: 0.78rem; color: #94a3b8;">Tata Institute of Social Sciences (Mon–Sat, 10 AM–8 PM)</span>
+              </div>
+              <a href="tel:9152987821" class="btn-primary" style="text-decoration: none;">Call 9152987821</a>
+            </div>
+            <div style="display: flex; align-items: center; justify-content: space-between; padding: 0.85rem 1rem; background: rgba(30, 41, 59, 0.6); border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.08);">
+              <div>
+                <strong style="display: block; color: #fff;">Vandrevala Foundation</strong>
+                <span style="font-size: 0.78rem; color: #94a3b8;">24/7 Free Mental Health Crisis Support</span>
+              </div>
+              <a href="tel:18602662345" class="btn-primary" style="text-decoration: none;">Call 1860-2662-345</a>
+            </div>
+            <div style="display: flex; align-items: center; justify-content: space-between; padding: 0.85rem 1rem; background: rgba(127, 29, 29, 0.25); border-radius: 8px; border: 1px solid rgba(239, 68, 68, 0.3);">
+              <div>
+                <strong style="display: block; color: #fca5a5;">National Emergency Services</strong>
+                <span style="font-size: 0.78rem; color: #fca5a5;">Immediate police, ambulance, and medical rescue</span>
+              </div>
+              <a href="tel:112" class="emergency-call-btn call-primary" style="text-decoration: none;">Call 112</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Clinical & Medical Safety Disclaimer Modal -->
+    <div class="modal-overlay hidden" id="disclaimerModal" role="dialog" aria-modal="true">
+      <div class="modal-container" style="max-width: 650px;">
+        <div class="modal-header" style="background: rgba(30, 41, 59, 0.7);">
+          <div style="display: flex; align-items: center; gap: 0.5rem;">
+            <span style="font-size: 1.25rem;">⚠️</span>
+            <h3>Clinical & Medical Safety Disclaimer</h3>
+          </div>
+          <button class="modal-close-btn" id="closeDisclaimerModalBtn">&times;</button>
+        </div>
+        <div class="modal-body" style="gap: 1.15rem; font-size: 0.88rem; line-height: 1.6;">
+          <div style="background: rgba(239, 68, 68, 0.1); border-left: 3px solid #ef4444; padding: 0.85rem 1rem; border-radius: 4px; color: #fecaca;">
+            <strong>NOT A MEDICAL DEVICE OR DIAGNOSIS:</strong> MindCare AI is an experimental AI research and supportive self-reflection platform. It is <strong>NOT</strong> certified as Software as a Medical Device (SaMD) and does <strong>NOT</strong> provide medical advice, diagnosis, or clinical treatment.
+          </div>
+
+          <div>
+            <h4 style="font-size: 0.95rem; color: #fff; margin-bottom: 0.3rem;">1. Lack of Clinical Validation</h4>
+            <p style="color: #94a3b8;">This repository and its underlying models (fine-tuned BERT classifier, NLP engines, and protocol templates) have not been evaluated in prospective clinical trials, peer-reviewed clinical studies, or institutional review board (IRB) approved investigations.</p>
+          </div>
+
+          <div>
+            <h4 style="font-size: 0.95rem; color: #fff; margin-bottom: 0.3rem;">2. Crisis Detection Limitations</h4>
+            <p style="color: #94a3b8;">Emergency detection relies on automated keyword patterns and linguistic heuristics. <strong>It cannot guarantee the detection of all acute self-harm, suicidal ideation, or crisis situations.</strong> It must never be relied upon as a life-safety mechanism.</p>
+          </div>
+
+          <div>
+            <h4 style="font-size: 0.95rem; color: #fff; margin-bottom: 0.3rem;">3. Professional Medical Care</h4>
+            <p style="color: #94a3b8;">Never disregard or delay professional clinical consultation based on any output from this system. In any emergency or psychiatric crisis, immediately contact emergency services (112 / 988 / 911) or a licensed medical professional.</p>
+          </div>
+        </div>
+        <div class="modal-footer" style="justify-content: flex-end;">
+          <button class="btn-primary" id="acknowledgeDisclaimerBtn">I Understand & Acknowledge</button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

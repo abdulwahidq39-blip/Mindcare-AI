@@ -69,18 +69,18 @@ class AnalysisDetails(BaseModel):
     confidence: float
     severity: str
     polyvagal_state: str
-    detected_symptoms: List[str]
-    intent: str
-    patterns: List[str]
-    sentiment_score: float
-    sentiment_label: str
-    class_probabilities: Dict[str, float]
+    detected_symptoms: List[str] = Field(default_factory=list)
+    intent: str = "GENERAL"
+    patterns: List[str] = Field(default_factory=list)
+    sentiment_score: float = 0.0
+    sentiment_label: str = "NEUTRAL"
+    class_probabilities: Dict[str, float] = Field(default_factory=dict)
 
 
 class TreatmentPlan(BaseModel):
     framework: str
     intervention_type: str
-    exercise: Dict[str, Any]
+    exercise: Dict[str, Any] = Field(default_factory=dict)
     recommended_video: Optional[Dict[str, Any]] = None
 
 
@@ -92,6 +92,10 @@ class ChatResponse(BaseModel):
     treatment_plan: TreatmentPlan
     crisis_flag: bool
     processed_at: str
+    clinical_disclaimer: str = (
+        "MindCare AI is an experimental supportive prototype, not a certified medical or diagnostic device. "
+        "Outputs do not constitute clinical diagnoses. Crisis screening uses automated heuristics and does not guarantee safety."
+    )
 
 
 class PHQ9Submission(BaseModel):

@@ -85,6 +85,7 @@ IMPLICIT_TRIGGERS = [
 # Words that cancel the crisis detection
 NEGATION_GUARDS = [
     "don't want to",
+    "do not want to",
     "not going to",
     "never want to",
     "joke",
@@ -188,8 +189,17 @@ def predict_with_model(text: str) -> dict:
 
         labels = getattr(MODEL.config, "id2label", {})
         label_name = labels.get(pred_id, str(pred_id)).lower()
+        num_labels = getattr(MODEL.config, "num_labels", len(labels) if labels else 2)
 
-        if pred_id == 1 or "crisis" in label_name or "suicide" in label_name:
+        # In 7-class MindCare BERT: 0=Normal, 1=Depression, 2=Suicidal, 3=Anxiety, 4=Stress, 5=Bipolar, 6=Personality Disorder
+        if num_labels == 7:
+            is_crisis = (pred_id == 2 and confidence >= 0.60) or "suicide" in label_name or "crisis" in label_name
+        elif num_labels == 2:
+            is_crisis = (pred_id == 1 and confidence >= 0.60) or "suicide" in label_name or "crisis" in label_name
+        else:
+            is_crisis = ("suicide" in label_name or "crisis" in label_name)
+
+        if is_crisis:
             return {
                 "detected": True,
                 "level": "CRITICAL",
@@ -221,8 +231,7 @@ def check_negation(text: str, trigger: str) -> bool:
     pos     = text.find(trigger)
     if pos == -1:
         return False
-    # Look at 40 characters before the trigger
-    context = text[max(0, pos - 40): pos].lower()
+    context = text[max(0, pos - 40): pos + len(trigger)].lower()
     return any(neg in context for neg in NEGATION_GUARDS)
 
 
@@ -265,6 +274,15 @@ def detect_crisis(text: str) -> dict:
         "trigger_matched": None,
         "confidence"     : 0.0,
     }
+
+
+def resolve_crisis_result(text: str, model_result: Optional[dict]) -> dict:
+    rule_result = detect_crisis(text)
+    if rule_result["detected"]:
+        return rule_result
+    if model_result is not None and model_result["detected"]:
+        return model_result
+    return rule_result
 
 # ============================================================
 # RESPONSE MESSAGES
@@ -340,10 +358,7 @@ async def health():
 async def check_crisis(req: CrisisRequest):
 
     model_result = predict_with_model(req.text)
-    if model_result is not None:
-        result = model_result
-    else:
-        result = detect_crisis(req.text)
+    result = resolve_crisis_result(req.text, model_result)
 
     if result["detected"]:
         return CrisisResponse(

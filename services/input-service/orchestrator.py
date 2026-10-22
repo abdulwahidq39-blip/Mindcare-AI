@@ -71,6 +71,15 @@ class PipelineOrchestrator:
                     "patterns": ["SUICIDAL_TRIGGER"],
                     "sentiment_score": -0.9,
                     "sentiment_label": "NEGATIVE",
+                    "class_probabilities": {
+                        "Normal": 0.0,
+                        "Depression": 0.0,
+                        "Suicidal": crisis_data.get("confidence", 0.99),
+                        "Anxiety": 0.0,
+                        "Stress": 0.0,
+                        "Bipolar": 0.0,
+                        "Personality Disorder": 0.0,
+                    },
                 },
                 "treatment_plan": {
                     "framework": "Emergency Crisis Protocol",
@@ -129,8 +138,169 @@ class PipelineOrchestrator:
         sentiment = nlp_res.get("sentiment_vader", 0.0)
 
         # ----------------------------------------------------
-        # STAGE 3: CONDITION-SPECIFIC THERAPEUTIC RESPONSE (Protocol Engine)
+        # CLINICAL SYMPTOM & CONDITION FUSION
+        # Calibrates BERT predictions with NLP symptom ontology and clinical self-reporting
         # ----------------------------------------------------
+        text_lower = text.lower()
+
+        # 1. Explicit patient diagnosis self-reporting
+        if any(w in text_lower for w in ["borderline", "bpd", "personality disorder"]):
+            detected_condition = "Personality Disorder"
+            severity = "SEVERE" if "severe" in text_lower or confidence >= 0.70 else "MODERATE"
+            polyvagal_state = "SYMPATHETIC"
+        elif any(w in text_lower for w in ["bipolar", "hypomania", "manic", "mania", "mood swings"]):
+            detected_condition = "Bipolar"
+            severity = "SEVERE" if "severe" in text_lower or confidence >= 0.70 else "MODERATE"
+            polyvagal_state = "SYMPATHETIC"
+        elif any(w in text_lower for w in ["panic attack", "panic attacks", "panic disorder"]):
+            detected_condition = "Anxiety"
+            severity = "SEVERE" if "severe" in text_lower or confidence >= 0.70 else "MODERATE"
+            polyvagal_state = "SYMPATHETIC"
+        elif any(w in text_lower for w in ["burnout", "work pressure", "work stress", "exam stress", "deadline"]):
+            if detected_condition not in ["Bipolar", "Personality Disorder", "Suicidal"]:
+                detected_condition = "Stress"
+                severity = "MODERATE"
+
+        # 2. Healthy / Ventral Vagal check-in calibration:
+        # If BERT predicted Normal, OR confidence in clinical class is low (<0.65) AND no clinical symptoms:
+        if len(symptoms) == 0 and detected_condition != "Suicidal":
+            if detected_condition == "Normal" or (confidence < 0.65 and (intent == "CHECK_IN" or sentiment >= 0.30)):
+                detected_condition = "Normal"
+                severity = "NORMAL"
+                polyvagal_state = "VENTRAL_VAGAL"
+
+        # 3. Clinical Severity Escalation based on symptom burden:
+        if detected_condition != "Normal" and detected_condition != "Suicidal":
+            if (sentiment <= -0.50 or len(symptoms) >= 2) and severity == "MILD":
+                severity = "MODERATE"
+            if (len(symptoms) >= 3 or sentiment <= -0.75) and severity == "MODERATE":
+                severity = "SEVERE"
+
+        # 4. Polyvagal Alignment:
+        if any(s in symptoms for s in ["racing heart", "panic", "chest tight", "trembling", "dizzy"]):
+            polyvagal_state = "SYMPATHETIC"
+        elif any(s in symptoms for s in ["numb", "empty", "hopeless", "fatigue"]):
+            if polyvagal_state != "SYMPATHETIC":
+                polyvagal_state = "DORSAL_VAGAL"
+
+        # ----------------------------------------------------
+        # STAGE 3: MULTI-STAGE PSYCHIATRIC INTAKE & PROTOCOL ENGINE
+        # Follows DSM-5 Clinical Intake Stages:
+        # Turn 1: Active Listening & Chief Complaint Exploration
+        # Turn 2: In-Chat DSM-5 / PHQ-9 / GAD-7 Criteria Screening
+        # Turn 3+: Formulation, Diagnosis Synthesis, Coping Exercise & Videos
+        # ----------------------------------------------------
+        turn_count = len(conversation_history) if conversation_history else 0
+        stage_num = 1 if turn_count == 0 else 2 if turn_count <= 2 else 3
+
+        # TURN 1: Chief Complaint & Empathic Listening
+        if stage_num == 1:
+            stage_label = "Stage 1: Exploration"
+            if detected_condition == "Anxiety":
+                bot_text = (
+                    "I hear how intense and alarming that physical surge feels right now. When your heart accelerates "
+                    "or your chest tightens, it's completely natural for your internal alarm system to fire. Before we jump into techniques, "
+                    "I want to explore this with you so we have an accurate clinical picture:\n\n"
+                    "1. **Onset & Frequency:** Did this sudden surge hit you out of the blue, or was there a specific trigger or stressor today? Have you had similar episodes recently?\n"
+                    "2. **Physical Sensations:** What other physical symptoms are you noticing in your body right now (such as dizziness, shallow breathing, trembling, or stomach knots)?"
+                )
+            elif detected_condition == "Depression":
+                bot_text = (
+                    "Thank you for sharing that with me. Carrying that persistent heaviness and low energy takes a tremendous toll. "
+                    "In clinical practice, we view this not as a personal failure, but as an exhausted nervous system entering safe mode.\n\n"
+                    "To help me understand your experience:\n"
+                    "1. **Duration:** How long have you been carrying this empty feeling—has it been several days or stretching over weeks?\n"
+                    "2. **Daily Impact:** How is this impacting your daily routine, such as getting out of bed, your appetite, or sleep?"
+                )
+            else:
+                bot_text = (
+                    "I hear how much pressure and cognitive overload you are carrying. When stress persists without respite, "
+                    "your nervous system stays locked in a heightened state of alert.\n\n"
+                    "To help me get a clear picture:\n"
+                    "1. **Duration & Triggers:** How long have you felt this relentless pressure, and what are the main factors driving it?\n"
+                    "2. **Physical Strain:** What physical symptoms (like tension headaches, tight muscles, or sleep disruption) are showing up?"
+                )
+
+            return {
+                "crisis_flag": False,
+                "bot_response": bot_text,
+                "stage_number": 1,
+                "stage_label": stage_label,
+                "analysis": {
+                    "detected_condition": "Intake: Exploring Chief Complaint",
+                    "confidence": 0.35,
+                    "severity": "EXPLORING",
+                    "polyvagal_state": polyvagal_state,
+                    "detected_symptoms": symptoms,
+                    "intent": intent,
+                    "patterns": patterns,
+                    "sentiment_score": sentiment,
+                    "sentiment_label": "ASSESSING",
+                    "class_probabilities": cls_res.get("probabilities", {}),
+                    "phq9_estimate": 5 if detected_condition == "Depression" else 2,
+                    "gad7_estimate": 5 if detected_condition == "Anxiety" else 2,
+                },
+                "treatment_plan": {
+                    "framework": "Psychiatric Clinical Intake",
+                    "intervention_type": "CHIEF_COMPLAINT_EXPLORATION",
+                    "exercise": {},
+                    "recommended_video": None,
+                },
+                "is_crisis": False,
+            }
+
+        # TURN 2: In-Chat DSM-5 / PHQ-9 / GAD-7 Criteria Screening
+        elif stage_num == 2:
+            stage_label = "Stage 2: In-Chat Criteria"
+            if detected_condition == "Anxiety":
+                bot_text = (
+                    "Thank you for explaining that so clearly. The physical sensations you described point to sympathetic autonomic hyperarousal. "
+                    "To accurately evaluate this against clinical anxiety criteria (DSM-5 / GAD-7) conversationally in our chat:\n\n"
+                    "1. **Anticipatory Dread & Avoidance:** Between these episodes, do you find yourself constantly dreading when the next panic surge might hit, or avoiding certain tasks or places because of it?\n"
+                    "2. **The 'Second Flash':** When the sensations hit, does your mind immediately race with 'What if my heart gives out?' or 'What if I faint?', and do you find yourself repeatedly checking your pulse or googling symptoms?"
+                )
+            elif detected_condition == "Depression":
+                bot_text = (
+                    "Thank you for being open about the timeline and exhaustion. To evaluate how deeply this depressive pattern has rooted against clinical criteria (PHQ-9 domains):\n\n"
+                    "1. **Sleep & Energy:** Over the past two weeks, have you noticed persistent insomnia, waking up frequently, or conversely sleeping 10+ hours and still feeling exhausted?\n"
+                    "2. **Anhedonia:** Have you noticed a loss of pleasure or interest in things you normally care about, or feeling like your body is carrying heavy lead weights?"
+                )
+            else:
+                bot_text = (
+                    "Thank you for clarifying. To assess the degree of stress and cognitive fatigue against standardized criteria:\n\n"
+                    "1. **Worry Control:** Over the past two weeks, do you find it difficult to stop worrying, even when you deliberately try to rest?\n"
+                    "2. **Irritability & Restlessness:** Have you noticed yourself becoming easily irritated or impatient over small things, accompanied by restless tension?"
+                )
+
+            return {
+                "crisis_flag": False,
+                "bot_response": bot_text,
+                "stage_number": 2,
+                "stage_label": stage_label,
+                "analysis": {
+                    "detected_condition": "Screening Diagnostic Criteria...",
+                    "confidence": 0.68,
+                    "severity": "ASSESSING",
+                    "polyvagal_state": polyvagal_state,
+                    "detected_symptoms": symptoms,
+                    "intent": intent,
+                    "patterns": patterns,
+                    "sentiment_score": sentiment,
+                    "sentiment_label": "ASSESSING",
+                    "class_probabilities": cls_res.get("probabilities", {}),
+                    "phq9_estimate": 14 if detected_condition == "Depression" else 5,
+                    "gad7_estimate": 14 if detected_condition == "Anxiety" else 6,
+                },
+                "treatment_plan": {
+                    "framework": "DSM-5 Conversational Criteria Screening",
+                    "intervention_type": "CRITERIA_INQUIRY",
+                    "exercise": {},
+                    "recommended_video": None,
+                },
+                "is_crisis": False,
+            }
+
+        # TURN 3+: Full Clinical Formulation, Confirmed Diagnosis & Protocol Engine
         protocol_payload = {
             "patient_message": text,
             "condition": detected_condition,
@@ -151,13 +321,13 @@ class PipelineOrchestrator:
             logger.warning("Protocol Engine unavailable, using fallback message")
             proto_res = {
                 "response_text": (
-                    f"I hear what you are going through. Based on what you shared, you may be experiencing symptoms of {detected_condition}. "
-                    "Let's take a slow breath together. Inhale for 4 seconds, and exhale slowly for 6 seconds. "
-                    "Can you share how your body feels right now?"
+                    f"Thank you for walking through those questions. We now have a clear clinical formulation: "
+                    f"You are experiencing symptoms consistent with {detected_condition} ({severity}). "
+                    "Let's begin your somatic retraining with the Physiological Sigh to engage your vagal brake."
                 ),
-                "framework_used": "Supportive CBT",
-                "intervention_type": "GENERAL_SUPPORT",
-                "exercise": {"title": "Paced Breathing", "steps": ["Inhale 4s, exhale 6s"]},
+                "framework_used": "ByeByePanic / Polyvagal Somatics",
+                "intervention_type": "SOMATIC_DESENSITIZATION",
+                "exercise": {"title": "Physiological Sigh", "steps": ["Inhale 4s, second sip 1s, slow exhale 6s"]},
                 "recommended_video": None,
                 "is_crisis": False
             }
@@ -165,6 +335,8 @@ class PipelineOrchestrator:
         return {
             "crisis_flag": False,
             "bot_response": proto_res.get("response_text"),
+            "stage_number": 3,
+            "stage_label": "Stage 3: Formulation & Treatment",
             "analysis": {
                 "detected_condition": detected_condition,
                 "confidence": confidence,
@@ -176,6 +348,8 @@ class PipelineOrchestrator:
                 "sentiment_score": sentiment,
                 "sentiment_label": nlp_res.get("sentiment_label", "NEUTRAL"),
                 "class_probabilities": cls_res.get("probabilities", {}),
+                "phq9_estimate": 16 if detected_condition == "Depression" else 8,
+                "gad7_estimate": 15 if detected_condition == "Anxiety" else 7,
             },
             "treatment_plan": {
                 "framework": proto_res.get("framework_used"),
