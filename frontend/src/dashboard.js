@@ -7,11 +7,13 @@ export class DashboardController {
   constructor() {
     this.patientView = document.getElementById('patientDashboardView');
     this.therapistView = document.getElementById('therapistPortalView');
+    this.pipelineView = document.getElementById('pipelineView');
     this.mainWorkspace = document.getElementById('mainWorkspace');
 
     this.navChatBtn = document.getElementById('navChatBtn');
     this.navPatientBtn = document.getElementById('navPatientDashboardBtn');
     this.navTherapistBtn = document.getElementById('navTherapistPortalBtn');
+    this.navPipelineBtn = document.getElementById('navPipelineBtn');
 
     this.bindNavigation();
     this.initMockHistory();
@@ -23,6 +25,9 @@ export class DashboardController {
     }
     if (this.navTherapistBtn) {
       this.navTherapistBtn.addEventListener('click', () => this.showTherapistPortal());
+    }
+    if (this.navPipelineBtn) {
+      this.navPipelineBtn.addEventListener('click', () => this.showPipelineView());
     }
     if (this.navChatBtn) {
       this.navChatBtn.addEventListener('click', () => this.showChatView());
@@ -40,12 +45,14 @@ export class DashboardController {
     if (this.mainWorkspace) this.mainWorkspace.classList.remove('hidden');
     if (this.patientView) this.patientView.classList.add('hidden');
     if (this.therapistView) this.therapistView.classList.add('hidden');
+    if (this.pipelineView) this.pipelineView.classList.add('hidden');
   }
 
   showPatientDashboard() {
     this.setActiveNav(this.navPatientBtn);
     if (this.mainWorkspace) this.mainWorkspace.classList.add('hidden');
     if (this.therapistView) this.therapistView.classList.add('hidden');
+    if (this.pipelineView) this.pipelineView.classList.add('hidden');
     if (this.patientView) {
       this.patientView.classList.remove('hidden');
       this.renderPatientCharts();
@@ -56,14 +63,25 @@ export class DashboardController {
     this.setActiveNav(this.navTherapistBtn);
     if (this.mainWorkspace) this.mainWorkspace.classList.add('hidden');
     if (this.patientView) this.patientView.classList.add('hidden');
+    if (this.pipelineView) this.pipelineView.classList.add('hidden');
     if (this.therapistView) {
       this.therapistView.classList.remove('hidden');
       this.renderTherapistData();
     }
   }
 
+  showPipelineView() {
+    this.setActiveNav(this.navPipelineBtn);
+    if (this.mainWorkspace) this.mainWorkspace.classList.add('hidden');
+    if (this.patientView) this.patientView.classList.add('hidden');
+    if (this.therapistView) this.therapistView.classList.add('hidden');
+    if (this.pipelineView) {
+      this.pipelineView.classList.remove('hidden');
+    }
+  }
+
   setActiveNav(activeBtn) {
-    [this.navChatBtn, this.navPatientBtn, this.navTherapistBtn].forEach(btn => {
+    [this.navChatBtn, this.navPatientBtn, this.navTherapistBtn, this.navPipelineBtn].forEach(btn => {
       if (btn) btn.classList.remove('active');
     });
     if (activeBtn) activeBtn.classList.add('active');

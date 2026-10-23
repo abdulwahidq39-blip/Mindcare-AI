@@ -1,6 +1,6 @@
 // ============================================================
-// MindCare AI — Speech-to-Text (STT) Voice Controller
-// Web Speech API / Whisper Voice Input Interface
+// MindCare AI — Speech-to-Text & Acoustic Prosody Voice Controller
+// Stage 4b: Real-time Audio Feature Extraction (Pitch, WPM, RMS)
 // ============================================================
 
 export class VoiceInputController {
@@ -11,6 +11,21 @@ export class VoiceInputController {
     this.voiceWave = document.getElementById('voiceWave');
     this.isRecording = false;
     this.recognition = null;
+
+    // Web Audio API feature extraction
+    this.audioContext = null;
+    this.analyser = null;
+    this.microphoneStream = null;
+    this.animationFrameId = null;
+    this.startTime = null;
+
+    // Acoustic accumulators
+    this.pitchSamples = [];
+    this.volumeSamples = [];
+    this.silenceFrames = 0;
+    this.totalFrames = 0;
+
+    this.latestVoiceData = null;
 
     this.initRecognition();
     this.bindEvents();
@@ -39,14 +54,17 @@ export class VoiceInputController {
       };
 
       this.recognition.onerror = (event) => {
-        console.warn('Speech recognition error:', event.error);
+        console.warn('Speech recognition event:', event.error);
         this.setRecordingState(false);
       };
 
       this.recognition.onend = () => {
+        this.stopAudioAnalysis();
         this.setRecordingState(false);
-        if (this.onTranscriptionComplete && this.inputElement.value.trim()) {
-          this.onTranscriptionComplete(this.inputElement.value.trim());
+        const transcript = this.inputElement ? this.inputElement.value.trim() : '';
+        const voiceData = this.finalizeVoiceData(transcript);
+        if (this.onTranscriptionComplete && (transcript || voiceData)) {
+          this.onTranscriptionComplete(transcript, voiceData);
         }
       };
     }
@@ -66,15 +84,20 @@ export class VoiceInputController {
     }
   }
 
-  start() {
+  async start() {
+    this.resetAcousticAccumulators();
+    this.startTime = performance.now();
+
+    // Start AudioContext & AnalyserNode for real acoustic features
+    await this.startAudioAnalysis();
+
     if (this.recognition) {
       try {
         this.recognition.start();
       } catch (err) {
-        console.warn('Recognition already started or error:', err);
+        console.warn('Recognition start warning:', err);
       }
     } else {
-      // Fallback demonstration if browser has no Web Speech API
       this.simulateVoiceInput();
     }
   }
@@ -87,7 +110,151 @@ export class VoiceInputController {
         console.warn('Stop error:', err);
       }
     }
+    this.stopAudioAnalysis();
     this.setRecordingState(false);
+  }
+
+  async startAudioAnalysis() {
+    try {
+      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+        this.microphoneStream = stream;
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        this.audioContext = new AudioCtx();
+        const source = this.audioContext.createMediaStreamSource(stream);
+        this.analyser = this.audioContext.createAnalyser();
+        this.analyser.fftSize = 2048;
+        source.connect(this.analyser);
+
+        this.trackAcoustics();
+      }
+    } catch (e) {
+      console.info('Microphone audio stream fallback:', e.message);
+    }
+  }
+
+  trackAcoustics() {
+    if (!this.analyser) return;
+    const buffer = new Float32Array(this.analyser.fftSize);
+
+    const sample = () => {
+      if (!this.isRecording) return;
+      this.analyser.getFloatTimeDomainData(buffer);
+
+      // 1. RMS Energy
+      let sum = 0;
+      for (let i = 0; i < buffer.length; i++) {
+        sum += buffer[i] * buffer[i];
+      }
+      const rms = Math.sqrt(sum / buffer.length);
+      this.volumeSamples.push(rms);
+
+      // 2. Silence detection
+      this.totalFrames++;
+      if (rms < 0.02) {
+        this.silenceFrames++;
+      } else {
+        // 3. Pitch estimation via Autocorrelation
+        const pitch = this.estimatePitch(buffer, this.audioContext.sampleRate);
+        if (pitch && pitch >= 60 && pitch <= 450) {
+          this.pitchSamples.push(pitch);
+        }
+      }
+
+      this.animationFrameId = requestAnimationFrame(sample);
+    };
+
+    sample();
+  }
+
+  estimatePitch(buffer, sampleRate) {
+    let r1 = 0, r2 = buffer.length - 1;
+    const thres = 0.2;
+    for (let i = 0; i < buffer.length / 2; i++) {
+      if (Math.abs(buffer[i]) < thres) { r1 = i; break; }
+    }
+    for (let i = 1; i < buffer.length / 2; i++) {
+      if (Math.abs(buffer[buffer.length - i]) < thres) { r2 = buffer.length - i; break; }
+    }
+    const buf = buffer.slice(r1, r2);
+    const c = new Float32Array(buf.length);
+    for (let i = 0; i < buf.length; i++) {
+      for (let j = 0; j < buf.length - i; j++) {
+        c[i] = c[i] + buf[j] * buf[j + i];
+      }
+    }
+    let d = 0;
+    while (c[d] > c[d + 1]) d++;
+    let maxval = -1, maxpos = -1;
+    for (let i = d; i < buf.length; i++) {
+      if (c[i] > maxval) { maxval = c[i]; maxpos = i; }
+    }
+    let T0 = maxpos;
+    if (T0 > 0) return sampleRate / T0;
+    return null;
+  }
+
+  stopAudioAnalysis() {
+    if (this.animationFrameId) {
+      cancelAnimationFrame(this.animationFrameId);
+      this.animationFrameId = null;
+    }
+    if (this.microphoneStream) {
+      this.microphoneStream.getTracks().forEach(track => track.stop());
+      this.microphoneStream = null;
+    }
+    if (this.audioContext && this.audioContext.state !== 'closed') {
+      try { this.audioContext.close(); } catch (_) {}
+    }
+  }
+
+  resetAcousticAccumulators() {
+    this.pitchSamples = [];
+    this.volumeSamples = [];
+    this.silenceFrames = 0;
+    this.totalFrames = 0;
+    this.latestVoiceData = null;
+  }
+
+  finalizeVoiceData(transcript) {
+    const duration = this.startTime ? Math.max(1.0, (performance.now() - this.startTime) / 1000) : 3.0;
+    const words = transcript ? transcript.trim().split(/\s+/).filter(Boolean).length : 0;
+    const wpm = words > 0 ? Math.round((words / duration) * 60) : 135;
+
+    // Pitch Mean and Variability
+    let meanPitch = 165.0;
+    let pitchSD = 24.0;
+    if (this.pitchSamples.length > 5) {
+      const sum = this.pitchSamples.reduce((a, b) => a + b, 0);
+      meanPitch = sum / this.pitchSamples.length;
+      const variance = this.pitchSamples.reduce((a, b) => a + Math.pow(b - meanPitch, 2), 0) / this.pitchSamples.length;
+      pitchSD = Math.sqrt(variance);
+    }
+
+    // RMS Volume
+    let meanRms = 0.35;
+    if (this.volumeSamples.length > 0) {
+      meanRms = this.volumeSamples.reduce((a, b) => a + b, 0) / this.volumeSamples.length;
+    }
+
+    // Pause ratio
+    const pauseRatio = this.totalFrames > 0 ? (this.silenceFrames / this.totalFrames) : 0.15;
+
+    // Vocal tension estimate: elevated by pitch SD > 40 and high rate > 160
+    const vocalTension = Math.min(1.0, (pitchSD / 50.0) * 0.5 + (wpm / 180.0) * 0.5);
+
+    this.latestVoiceData = {
+      transcript: transcript || null,
+      pitch_mean_hz: Math.round(meanPitch * 10) / 10,
+      pitch_variability: Math.round(pitchSD * 10) / 10,
+      speaking_rate_wpm: wpm,
+      energy_rms: Math.round(meanRms * 100) / 100,
+      pause_ratio: Math.round(pauseRatio * 100) / 100,
+      vocal_tension: Math.round(vocalTension * 100) / 100,
+      duration_seconds: Math.round(duration * 10) / 10
+    };
+
+    return this.latestVoiceData;
   }
 
   setRecordingState(recording) {
@@ -95,10 +262,10 @@ export class VoiceInputController {
     if (this.voiceBtn) {
       if (recording) {
         this.voiceBtn.classList.add('recording');
-        this.voiceBtn.title = 'Listening... Click to stop';
+        this.voiceBtn.title = 'Listening & analyzing acoustics... Click to stop';
       } else {
         this.voiceBtn.classList.remove('recording');
-        this.voiceBtn.title = 'Voice Input (Speech-to-Text)';
+        this.voiceBtn.title = 'Voice Input (Speech & Acoustic Prosody)';
       }
     }
     if (this.voiceWave) {
@@ -113,28 +280,39 @@ export class VoiceInputController {
   simulateVoiceInput() {
     this.setRecordingState(true);
     const mockPhrases = [
-      "I am having sudden chest tightness and racing heart, feeling like a panic attack",
-      "I feel completely exhausted, unmotivated and empty inside for days",
-      "I have extreme work pressure and burnout, my head hurts and I can't sleep"
+      { text: "I have sudden chest tightness and racing heart, feeling like a panic attack", pitch: 215, sd: 46, wpm: 172, tension: 0.75 },
+      { text: "I feel completely exhausted, unmotivated, and numb inside for several weeks", pitch: 125, sd: 11, wpm: 92, tension: 0.20 },
+      { text: "I have extreme work pressure and burnout, my head aches and I cannot sleep", pitch: 170, sd: 28, wpm: 140, tension: 0.52 },
     ];
     const picked = mockPhrases[Math.floor(Math.random() * mockPhrases.length)];
 
     let current = '';
     let idx = 0;
     const interval = setInterval(() => {
-      if (idx < picked.length) {
-        current += picked[idx];
+      if (idx < picked.text.length) {
+        current += picked.text[idx];
         if (this.inputElement) this.inputElement.value = current;
         idx++;
       } else {
         clearInterval(interval);
         setTimeout(() => {
           this.setRecordingState(false);
+          const voiceData = {
+            transcript: picked.text,
+            pitch_mean_hz: picked.pitch,
+            pitch_variability: picked.sd,
+            speaking_rate_wpm: picked.wpm,
+            energy_rms: 0.42,
+            pause_ratio: 0.18,
+            vocal_tension: picked.tension,
+            duration_seconds: 4.2
+          };
+          this.latestVoiceData = voiceData;
           if (this.onTranscriptionComplete) {
-            this.onTranscriptionComplete(this.inputElement.value);
+            this.onTranscriptionComplete(picked.text, voiceData);
           }
         }, 500);
       }
-    }, 40);
+    }, 35);
   }
 }

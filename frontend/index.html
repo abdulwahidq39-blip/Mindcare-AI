@@ -59,6 +59,10 @@
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
           <span>Therapist Portal</span>
         </button>
+        <button class="nav-tab-btn" id="navPipelineBtn" data-view="pipelineView">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+          <span>Working Pipeline</span>
+        </button>
         <button class="nav-tab-btn" id="navDisclaimerBtn" title="Important Clinical & Safety Disclaimer">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
           <span>Clinical Disclaimer</span>
@@ -157,6 +161,60 @@
 
         <!-- Chat Input Bar -->
         <div class="chat-input-wrapper">
+          <!-- Optional Self-Reported Mood Check-in Widget (Stage 1) -->
+          <div class="mood-checkin-widget" id="moodCheckinWidget">
+            <div class="mood-checkin-toggle-row">
+              <button type="button" class="mood-checkin-toggle-btn" id="toggleMoodCheckinBtn" aria-expanded="false">
+                <span class="icon">✨</span>
+                <span>Optional Self-Reported Mood Check-in</span>
+                <span class="status-chip" id="moodCheckinSummaryBadge">Neutral (5/10)</span>
+                <svg class="chevron-icon" id="moodChevronIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+              <label class="include-checkin-toggle" title="Toggle whether to transmit self-reported mood check-in with your message">
+                <input type="checkbox" id="includeMoodCheckinToggle" checked />
+                <span>Include with message</span>
+              </label>
+            </div>
+            <div class="mood-checkin-drawer hidden" id="moodCheckinDrawer">
+              <div class="checkin-field">
+                <div class="field-header">
+                  <label for="moodSlider">Current Mood Rating (1 = Severe Distress &bull; 10 = Calm & Regulated):</label>
+                  <span class="mood-val-display" id="moodValDisplay">5 / 10 &bull; Neutral</span>
+                </div>
+                <div class="mood-scale-slider-wrap">
+                  <input type="range" id="moodSlider" min="1" max="10" value="5" class="mood-slider" />
+                  <div class="mood-scale-anchors">
+                    <span>1 🥀 Crisis / Exhausted</span>
+                    <span>3 ⚡ Anxious</span>
+                    <span>5 🌪️ Stressed</span>
+                    <span>7 🌿 Regulated</span>
+                    <span>10 ☀️ Thriving</span>
+                  </div>
+                </div>
+              </div>
+              <div class="checkin-row-grid">
+                <div class="checkin-field">
+                  <label>Energy Level:</label>
+                  <div class="pill-selector" id="energySelector">
+                    <button type="button" class="checkin-pill" data-val="LOW">Low</button>
+                    <button type="button" class="checkin-pill active" data-val="MEDIUM">Medium</button>
+                    <button type="button" class="checkin-pill" data-val="HIGH">High</button>
+                  </div>
+                </div>
+                <div class="checkin-field">
+                  <label>Primary Focus / Concern:</label>
+                  <div class="pill-selector tag-selector" id="tagSelector">
+                    <button type="button" class="checkin-pill" data-val="Panic Surge">⚡ Panic Surge</button>
+                    <button type="button" class="checkin-pill" data-val="Work Stress">💼 Work Stress</button>
+                    <button type="button" class="checkin-pill" data-val="Depressive Fatigue">🌧️ Depressive Fatigue</button>
+                    <button type="button" class="checkin-pill" data-val="Sleep Disruption">🌙 Sleep Disruption</button>
+                    <button type="button" class="checkin-pill active" data-val="General Check-in">🌿 General Check-in</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
           <div class="input-card">
             <textarea
               id="chatInput"
@@ -352,6 +410,65 @@
               <a href="tel:112" class="emergency-bold">112</a>
             </li>
           </ul>
+        <!-- Multimodal Fusion & Uncertainty Handling Card (Stage 5) -->
+        <div class="panel-card fusion-card" id="multimodalFusionCard">
+          <div class="panel-card-header">
+            <h3>Multimodal Fusion & Uncertainty</h3>
+            <span class="badge-mini" id="fusionStatusBadge">Bayesian Fused</span>
+          </div>
+          <div class="fusion-metric-grid">
+            <div class="fusion-metric-item">
+              <span class="metric-label">Calibrated Confidence</span>
+              <span class="metric-val" id="fusionConfidenceVal">--%</span>
+            </div>
+            <div class="fusion-metric-item">
+              <span class="metric-label">Epistemic Uncertainty</span>
+              <span class="metric-val" id="fusionUncertaintyVal">--</span>
+            </div>
+            <div class="fusion-metric-item">
+              <span class="metric-label">Cross-modal Discordance</span>
+              <span class="metric-val" id="fusionDiscordanceVal">0.00</span>
+            </div>
+            <div class="fusion-metric-item">
+              <span class="metric-label">Signal Weights</span>
+              <span class="metric-val-sub" id="fusionWeightsVal">Text: 0.60 | Voice: 0.25 | Mood: 0.15</span>
+            </div>
+          </div>
+          <div class="uncertainty-bar-wrap">
+            <div class="uncertainty-bar" id="uncertaintyBar" style="width: 20%;"></div>
+          </div>
+          <p class="fusion-observation" id="fusionObservationText">
+            Awaiting user input across text, voice, or self-reported check-in.
+          </p>
+          <div class="fusion-disclaimer-tag">
+            🛡️ Avoids unsupported clinical claims &bull; Non-diagnostic
+          </div>
+        </div>
+
+        <!-- Voice Prosody & Acoustic Features Card (Stage 4) -->
+        <div class="panel-card voice-metrics-card" id="voiceMetricsCard">
+          <div class="panel-card-header">
+            <h3>Acoustic Voice Prosody</h3>
+            <span class="badge-mini" id="voiceArousalBadge">Awaiting Audio</span>
+          </div>
+          <div class="voice-features-grid">
+            <div class="voice-feature-item">
+              <span class="v-label">Pitch (F0):</span>
+              <span class="v-val" id="voicePitchVal">-- Hz</span>
+            </div>
+            <div class="voice-feature-item">
+              <span class="v-label">Speaking Rate:</span>
+              <span class="v-val" id="voiceWpmVal">-- WPM</span>
+            </div>
+            <div class="voice-feature-item">
+              <span class="v-label">Energy (RMS):</span>
+              <span class="v-val" id="voiceEnergyVal">--</span>
+            </div>
+            <div class="voice-feature-item">
+              <span class="v-label">Pause Ratio:</span>
+              <span class="v-val" id="voicePauseVal">--%</span>
+            </div>
+          </div>
         </div>
       </aside>
     </main>
@@ -451,6 +568,350 @@
               <!-- Populated by dashboard.js -->
             </tbody>
           </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Working Pipeline Architecture View (7-Stage Clinical Pipeline) -->
+    <section class="page-view hidden" id="pipelineView">
+      <div class="pipeline-container">
+        <!-- Pipeline Header & Live Controls -->
+        <div class="pipeline-header-card">
+          <div class="pipeline-header-info">
+            <div class="pipeline-status-badge">
+              <span class="status-pulse-dot"></span>
+              <span>All 7 Pipeline Stages Online & Synchronized</span>
+            </div>
+            <h2>Clinical Mental Health Intelligence Pipeline</h2>
+            <p>
+              Interactive real-time execution flow matching the clinical architecture: independent safety screening, acoustic prosody extraction, Bayesian multimodal fusion, and uncertainty quantification.
+            </p>
+          </div>
+          <div class="pipeline-presets-bar">
+            <span class="preset-label">Test Simulation Presets:</span>
+            <div class="preset-buttons-group">
+              <button type="button" class="pipeline-preset-btn active" data-preset="panic">
+                <span>⚡ Panic & Acoustic Surge</span>
+              </button>
+              <button type="button" class="pipeline-preset-btn" data-preset="depression">
+                <span>🌧️ Depressive Fatigue</span>
+              </button>
+              <button type="button" class="pipeline-preset-btn crisis-preset-btn" data-preset="crisis">
+                <span>🚨 Crisis Signal (Orange Failover)</span>
+              </button>
+              <button type="button" class="pipeline-preset-btn" data-preset="regulated">
+                <span>🌿 Regulated Baseline</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 7-Stage Interactive Flowchart Diagram -->
+        <div class="pipeline-diagram-wrapper">
+          <div class="pipeline-flow-diagram">
+
+            <!-- Stage 1: User Interface -->
+            <div class="pipeline-node" id="nodeStage1">
+              <div class="node-header">
+                <div class="node-icon">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="2" y="3" width="20" height="14" rx="2" ry="2"/>
+                    <line x1="8" y1="21" x2="16" y2="21"/>
+                    <line x1="12" y1="17" x2="12" y2="21"/>
+                  </svg>
+                </div>
+                <div class="node-titles">
+                  <h4 class="node-title">User interface</h4>
+                  <p class="node-subtitle">Text &bull; Voice &bull; Optional self-reported mood check-in</p>
+                </div>
+                <span class="node-step-tag">STAGE 1</span>
+              </div>
+              <div class="node-telemetry" id="stage1Telemetry">
+                <span class="telemetry-chip active">📝 Text: Ready</span>
+                <span class="telemetry-chip active">🎙️ Voice: Live AnalyserNode</span>
+                <span class="telemetry-chip active">✨ Check-in: Mood (1-10)</span>
+              </div>
+            </div>
+
+            <!-- Arrow 1 -> 2 -->
+            <div class="pipeline-connector">
+              <div class="connector-line"></div>
+              <svg class="connector-arrow" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                <polygon points="12 18 4 6 20 6"/>
+              </svg>
+            </div>
+
+            <!-- Stage 2: API Gateway and Input Validation -->
+            <div class="pipeline-node" id="nodeStage2">
+              <div class="node-header">
+                <div class="node-icon">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                  </svg>
+                </div>
+                <div class="node-titles">
+                  <h4 class="node-title">API gateway and input validation</h4>
+                  <p class="node-subtitle">Authentication &bull; Consent &bull; Session ownership</p>
+                </div>
+                <span class="node-step-tag">STAGE 2</span>
+              </div>
+              <div class="node-telemetry" id="stage2Telemetry">
+                <span class="telemetry-chip active" id="chipSession">🔑 Session: Active</span>
+                <span class="telemetry-chip active" id="chipConsent">📜 Consent: Verified</span>
+                <span class="telemetry-chip active" id="chipSanitization">🛡️ XSS / Schema: Validated</span>
+              </div>
+            </div>
+
+            <!-- Arrow 2 -> 3 -->
+            <div class="pipeline-connector">
+              <div class="connector-line"></div>
+              <svg class="connector-arrow" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                <polygon points="12 18 4 6 20 6"/>
+              </svg>
+            </div>
+
+            <!-- Stage 3: Independent Safety Checks (HIGHLIGHT ORANGE) -->
+            <div class="pipeline-node highlight-orange" id="nodeStage3">
+              <div class="node-header">
+                <div class="node-icon node-icon-orange">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+                    <line x1="12" y1="9" x2="12" y2="13"/>
+                    <line x1="12" y1="17" x2="12.01" y2="17"/>
+                  </svg>
+                </div>
+                <div class="node-titles">
+                  <h4 class="node-title">Independent safety checks</h4>
+                  <p class="node-subtitle">Crisis signals, explicit screening status, safe handling of failures</p>
+                </div>
+                <span class="node-step-tag orange-tag" id="stage3StatusBadge">SCREENING: PASSED</span>
+              </div>
+              <div class="node-telemetry" id="stage3Telemetry">
+                <span class="telemetry-chip chip-orange" id="chipCrisisSignals">Crisis Signals: None Detected</span>
+                <span class="telemetry-chip chip-orange" id="chipRuleBased">Architecture: INDEPENDENT_RULE_BASED</span>
+                <span class="telemetry-chip chip-orange" id="chipFailover">Failover: Safe Local Heuristics Active</span>
+              </div>
+            </div>
+
+            <!-- Arrow 3 -> 4 (Branching) -->
+            <div class="pipeline-connector-fork">
+              <div class="fork-stem"></div>
+              <div class="fork-branches">
+                <div class="fork-branch-line left"></div>
+                <div class="fork-branch-line right"></div>
+              </div>
+              <div class="fork-arrows">
+                <svg class="connector-arrow" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 18 4 6 20 6"/></svg>
+                <svg class="connector-arrow" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 18 4 6 20 6"/></svg>
+              </div>
+            </div>
+
+            <!-- Stage 4: Parallel Branches (Text Analysis & Voice Analysis) -->
+            <div class="pipeline-parallel-row">
+              <!-- Left Branch: Text Analysis -->
+              <div class="pipeline-node branch-node" id="nodeStage4Text">
+                <div class="node-header">
+                  <div class="node-icon">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                      <polyline points="14 2 14 8 20 8"/>
+                      <line x1="16" y1="13" x2="8" y2="13"/>
+                      <line x1="16" y1="17" x2="8" y2="17"/>
+                      <polyline points="10 9 9 9 8 9"/>
+                    </svg>
+                  </div>
+                  <div class="node-titles">
+                    <h4 class="node-title">Text analysis</h4>
+                    <p class="node-subtitle">BERT, intent and emotion-related signals</p>
+                  </div>
+                </div>
+                <div class="node-telemetry" id="stage4TextTelemetry">
+                  <span class="telemetry-chip" id="chipTextCondition">Condition: Panic Disorder</span>
+                  <span class="telemetry-chip" id="chipTextSentiment">Polarity: -0.62 (Distress)</span>
+                  <span class="telemetry-chip" id="chipTextConfidence">Confidence: 91.5%</span>
+                </div>
+              </div>
+
+              <!-- Right Branch: Voice Analysis -->
+              <div class="pipeline-node branch-node" id="nodeStage4Voice">
+                <div class="node-header">
+                  <div class="node-icon">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+                      <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                      <line x1="12" y1="19" x2="12" y2="23"/>
+                      <line x1="8" y1="23" x2="16" y2="23"/>
+                    </svg>
+                  </div>
+                  <div class="node-titles">
+                    <h4 class="node-title">Voice analysis</h4>
+                    <p class="node-subtitle">Speech transcription and acoustic features</p>
+                  </div>
+                </div>
+                <div class="node-telemetry" id="stage4VoiceTelemetry">
+                  <span class="telemetry-chip" id="chipVoicePitch">Pitch (F0): 224 Hz</span>
+                  <span class="telemetry-chip" id="chipVoiceTempo">Tempo: 168 WPM</span>
+                  <span class="telemetry-chip" id="chipVoiceState">Arousal: HYPERAROUSAL</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Arrow 4 -> 5 (Merge) -->
+            <div class="pipeline-connector-join">
+              <div class="join-branches">
+                <div class="join-branch-line left"></div>
+                <div class="join-branch-line right"></div>
+              </div>
+              <div class="join-stem"></div>
+              <svg class="connector-arrow" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                <polygon points="12 18 4 6 20 6"/>
+              </svg>
+            </div>
+
+            <!-- Stage 5: Multimodal Fusion & Uncertainty Handling (HIGHLIGHT BLUE) -->
+            <div class="pipeline-node highlight-blue" id="nodeStage5">
+              <div class="node-header">
+                <div class="node-icon node-icon-blue">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="18" cy="5" r="3"/>
+                    <circle cx="6" cy="12" r="3"/>
+                    <circle cx="18" cy="19" r="3"/>
+                    <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/>
+                    <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
+                  </svg>
+                </div>
+                <div class="node-titles">
+                  <h4 class="node-title">Multimodal fusion and uncertainty handling</h4>
+                  <p class="node-subtitle">Combine available signals, account for missing inputs, and avoid unsupported clinical claims</p>
+                </div>
+                <span class="node-step-tag blue-tag" id="stage5StatusBadge">BAYESIAN FUSION ACTIVE</span>
+              </div>
+              <div class="node-telemetry" id="stage5Telemetry">
+                <span class="telemetry-chip chip-blue" id="chipFusionConfidence">Calibrated Confidence: 89.2%</span>
+                <span class="telemetry-chip chip-blue" id="chipEpistemicUncertainty">Epistemic Uncertainty (U): 0.16 (Low)</span>
+                <span class="telemetry-chip chip-blue" id="chipDiscordance">Signal Discordance (D): 0.11</span>
+                <span class="telemetry-chip chip-blue" id="chipNonDiagnostic">Boundary: Non-Diagnostic Disclaimer Enforced</span>
+              </div>
+            </div>
+
+            <!-- Arrow 5 -> 6 -->
+            <div class="pipeline-connector">
+              <div class="connector-line"></div>
+              <svg class="connector-arrow" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                <polygon points="12 18 4 6 20 6"/>
+              </svg>
+            </div>
+
+            <!-- Stage 6: Wellness Response & Safety Review -->
+            <div class="pipeline-node" id="nodeStage6">
+              <div class="node-header">
+                <div class="node-icon">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+                  </svg>
+                </div>
+                <div class="node-titles">
+                  <h4 class="node-title">Wellness response and safety review</h4>
+                  <p class="node-subtitle">Reviewed exercises &bull; Supportive conversation &bull; Appropriate resources</p>
+                </div>
+                <span class="node-step-tag">STAGE 6</span>
+              </div>
+              <div class="node-telemetry" id="stage6Telemetry">
+                <span class="telemetry-chip active" id="chipResponseExercise">Exercise: Somatic Physiological Sigh</span>
+                <span class="telemetry-chip active" id="chipResponseFramework">Framework: Polyvagal Somatics & DSM-5</span>
+                <span class="telemetry-chip active" id="chipResponseResources">Helpline Directory: Attached</span>
+              </div>
+            </div>
+
+            <!-- Arrow 6 -> 7 -->
+            <div class="pipeline-connector">
+              <div class="connector-line"></div>
+              <svg class="connector-arrow" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                <polygon points="12 18 4 6 20 6"/>
+              </svg>
+            </div>
+
+            <!-- Stage 7: Protected Database & Mood Dashboard -->
+            <div class="pipeline-node" id="nodeStage7">
+              <div class="node-header">
+                <div class="node-icon">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <ellipse cx="12" cy="5" rx="9" ry="3"/>
+                    <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/>
+                    <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/>
+                  </svg>
+                </div>
+                <div class="node-titles">
+                  <h4 class="node-title">Protected database and mood dashboard</h4>
+                  <p class="node-subtitle">User-authorized history, self-reported trends and minimal necessary logging</p>
+                </div>
+                <span class="node-step-tag">STAGE 7</span>
+              </div>
+              <div class="node-telemetry" id="stage7Telemetry">
+                <span class="telemetry-chip active" id="chipDbPersistence">Database: SQLite / PostgreSQL Async</span>
+                <span class="telemetry-chip active" id="chipSessionOwnership">Ownership: Verified by Session ID</span>
+                <span class="telemetry-chip active" id="chipMinLogging">Privacy: Minimal Logging Enforced</span>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- Pipeline Execution Trace Live Drawer -->
+        <div class="pipeline-trace-card">
+          <div class="trace-header">
+            <div class="trace-title-group">
+              <h3>Real-Time Pipeline Trace Log</h3>
+              <span class="trace-latency-badge" id="traceTotalLatency">Total Latency: --ms</span>
+            </div>
+            <button type="button" class="btn-secondary" id="toggleRawTraceBtn">Show Raw JSON Payload</button>
+          </div>
+          <div class="trace-stages-list" id="traceStagesList">
+            <div class="trace-step-row">
+              <span class="step-badge">STAGE 1</span>
+              <span class="step-name">User Interface: Input Ingestion</span>
+              <span class="step-status ok">COMPLETED</span>
+              <span class="step-ms">0ms</span>
+            </div>
+            <div class="trace-step-row">
+              <span class="step-badge">STAGE 2</span>
+              <span class="step-name">API Gateway: Validation & Consent Check</span>
+              <span class="step-status ok">COMPLETED</span>
+              <span class="step-ms">1ms</span>
+            </div>
+            <div class="trace-step-row">
+              <span class="step-badge orange-badge">STAGE 3</span>
+              <span class="step-name">Independent Safety Screening: Heuristic Rule Engine</span>
+              <span class="step-status ok">PASSED</span>
+              <span class="step-ms">2ms</span>
+            </div>
+            <div class="trace-step-row">
+              <span class="step-badge">STAGE 4</span>
+              <span class="step-name">Parallel Text & Voice Prosody Analysis</span>
+              <span class="step-status ok">COMPLETED</span>
+              <span class="step-ms">6ms</span>
+            </div>
+            <div class="trace-step-row">
+              <span class="step-badge blue-badge">STAGE 5</span>
+              <span class="step-name">Multimodal Bayesian Fusion & Uncertainty Quantification</span>
+              <span class="step-status ok">COMPLETED</span>
+              <span class="step-ms">3ms</span>
+            </div>
+            <div class="trace-step-row">
+              <span class="step-badge">STAGE 6</span>
+              <span class="step-name">Clinical Wellness Response Formulation & Safety Review</span>
+              <span class="step-status ok">COMPLETED</span>
+              <span class="step-ms">8ms</span>
+            </div>
+            <div class="trace-step-row">
+              <span class="step-badge">STAGE 7</span>
+              <span class="step-name">Protected Database Audit & Longitudinal Mood Update</span>
+              <span class="step-status ok">COMPLETED</span>
+              <span class="step-ms">4ms</span>
+            </div>
+          </div>
+          <pre class="raw-trace-json hidden" id="rawTraceJson"></pre>
         </div>
       </div>
     </section>

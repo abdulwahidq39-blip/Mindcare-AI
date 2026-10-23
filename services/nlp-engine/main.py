@@ -16,30 +16,17 @@ import unicodedata
 from datetime import datetime
 
 # ── VADER ───────────────────────────────────────────────────
-from vaderSentiment.vaderSentiment import (
-    SentimentIntensityAnalyzer
-)
+from vaderSentiment.vaderSentiment import SentimentIntensityAnalyzer
 
-# ── NLTK ────────────────────────────────────────────────────
-import nltk
-nltk.download("stopwords",    quiet=True)
-nltk.download("wordnet",      quiet=True)
-nltk.download("punkt",        quiet=True)
-nltk.download("punkt_tab",    quiet=True)
-
-# ── spaCy ───────────────────────────────────────────────────
-import spacy
-
+# ── Optional NLTK & spaCy (with zero-crash fallback) ─────────
 try:
-    nlp = spacy.load("en_core_web_sm")
-except OSError:
-    import subprocess
-    subprocess.run(
-        ["python", "-m", "spacy",
-         "download", "en_core_web_sm"],
-        check=True
-    )
-    nlp = spacy.load("en_core_web_sm")
+    import spacy
+    try:
+        nlp = spacy.load("en_core_web_sm")
+    except Exception:
+        nlp = None
+except ImportError:
+    nlp = None
 
 vader = SentimentIntensityAnalyzer()
 
@@ -357,21 +344,25 @@ async def analyze(req: NLPRequest):
     # ── Stage 1: Normalize ──────────────────────────────────
     normalized = normalize_text(text)
 
-    # ── Stage 2-4: spaCy pipeline ───────────────────────────
-    doc    = nlp(normalized)
-    tokens = [
-        token.lemma_
-        for token in doc
-        if not token.is_stop
-        and not token.is_punct
-        and len(token.text) > 2
-    ]
-
-    # ── Stage 5: Named Entity Recognition ──────────────────
-    entities = [
-        {"text": ent.text, "label": ent.label_}
-        for ent in doc.ents
-    ]
+    # ── Stage 2-5: spaCy / Pure-Python pipeline ─────────────
+    if nlp is not None:
+        doc = nlp(normalized)
+        tokens = [
+            token.lemma_
+            for token in doc
+            if not token.is_stop
+            and not token.is_punct
+            and len(token.text) > 2
+        ]
+        entities = [
+            {"text": ent.text, "label": ent.label_}
+            for ent in doc.ents
+        ]
+    else:
+        raw_words = re.findall(r'\b[a-zA-Z]{3,}\b', normalized.lower())
+        stopwords = {"the", "and", "is", "in", "to", "of", "it", "with", "as", "for", "on", "at", "by", "this", "that", "from", "are", "was", "were", "been"}
+        tokens = [w for w in raw_words if w not in stopwords]
+        entities = []
 
     # ── Clinical extractions ─────────────────────────────────
     symptoms       = extract_symptoms(normalized)

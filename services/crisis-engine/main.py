@@ -321,12 +321,14 @@ class CrisisRequest(BaseModel):
 
 class CrisisResponse(BaseModel):
     crisis_detected  : bool
+    screening_status : str # 'PASSED', 'CRISIS_DETECTED', 'SAFE_DEGRADED'
     level            : str
     trigger_type     : Optional[str]
     trigger_matched  : Optional[str]
     confidence       : float
     helplines        : dict
     action_taken     : str
+    safe_handling    : str = "INDEPENDENT_RULE_BASED"
     message          : str
     timestamp        : str
 
@@ -362,27 +364,31 @@ async def check_crisis(req: CrisisRequest):
 
     if result["detected"]:
         return CrisisResponse(
-            crisis_detected = True,
-            level           = result["level"],
-            trigger_type    = result["trigger_type"],
-            trigger_matched = result["trigger_matched"],
-            confidence      = result["confidence"],
-            helplines       = HELPLINES,
-            action_taken    = "HELPLINES_SHOWN",
-            message         = CRISIS_MESSAGE,
-            timestamp       = datetime.utcnow().isoformat(),
+            crisis_detected  = True,
+            screening_status = "CRISIS_DETECTED",
+            level            = result["level"],
+            trigger_type     = result["trigger_type"],
+            trigger_matched  = result["trigger_matched"],
+            confidence       = result["confidence"],
+            helplines        = HELPLINES,
+            action_taken     = "HELPLINES_SHOWN",
+            safe_handling    = "INDEPENDENT_RULE_BASED",
+            message          = CRISIS_MESSAGE,
+            timestamp        = datetime.utcnow().isoformat(),
         )
 
     return CrisisResponse(
-        crisis_detected = False,
-        level           = "SAFE",
-        trigger_type    = None,
-        trigger_matched = None,
-        confidence      = 0.0,
-        helplines       = {},
-        action_taken    = "NONE",
-        message         = SAFE_MESSAGE,
-        timestamp       = datetime.utcnow().isoformat(),
+        crisis_detected  = False,
+        screening_status = "PASSED",
+        level            = "SAFE",
+        trigger_type     = None,
+        trigger_matched  = None,
+        confidence       = 0.0,
+        helplines        = {},
+        action_taken     = "NONE",
+        safe_handling    = "INDEPENDENT_RULE_BASED",
+        message          = SAFE_MESSAGE,
+        timestamp        = datetime.utcnow().isoformat(),
     )
 
 @app.post("/crisis/batch")

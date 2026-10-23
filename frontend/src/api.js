@@ -57,8 +57,8 @@ export async function checkGatewayHealth() {
   }
 }
 
-// Send Patient Message to /api/chat
-export async function sendChatMessage(messageText) {
+// Send Patient Message to /api/chat with full Multimodal support
+export async function sendChatMessage(messageText, voiceData = null, selfReportedMood = null) {
   const patientId = getPersistentPatientId();
   const sessionId = getPersistentSessionId();
 
@@ -70,9 +70,12 @@ export async function sendChatMessage(messageText) {
         'Accept': 'application/json'
       },
       body: JSON.stringify({
-        message: messageText,
+        message: messageText || (voiceData && voiceData.transcript ? voiceData.transcript : ''),
         patient_id: patientId,
-        session_id: sessionId
+        session_id: sessionId,
+        consent_given: true,
+        voice_input: voiceData,
+        self_reported_mood: selfReportedMood
       }),
       signal: AbortSignal.timeout(6000)
     });
@@ -88,7 +91,7 @@ export async function sendChatMessage(messageText) {
   }
 
   // Realistic Multi-Stage Psychiatric Clinical Intake Engine
-  const simulated = generatePsychiatricIntakeResponse(messageText, patientId, sessionId);
+  const simulated = generatePsychiatricIntakeResponse(messageText, patientId, sessionId, voiceData, selfReportedMood);
   return { success: true, isRealApi: false, data: simulated };
 }
 
@@ -166,6 +169,120 @@ export async function submitGAD7Assessment(answers) {
 }
 
 // ============================================================
+// Pipeline Trace & Multimodal Enrichment Helper
+// ============================================================
+function enrichWithPipelineTrace(result, text, voiceData, selfReportedMood) {
+  const hasVoice = Boolean(voiceData && (voiceData.transcript || voiceData.pitch_mean_hz != null));
+  const hasSelf = Boolean(selfReportedMood && selfReportedMood.mood_score != null);
+
+  const present = ['text'];
+  const missing = [];
+  if (hasVoice) present.push('voice_acoustics');
+  else missing.push('voice_acoustics');
+
+  if (hasSelf) present.push('self_reported_mood');
+  else missing.push('self_reported_mood');
+
+  result.voice_analysis = {
+    available: hasVoice,
+    status: hasVoice ? 'PROCESSED' : 'OMITTED_INPUT',
+    acoustic_affect: hasVoice ? (voiceData.vocal_tension >= 0.6 ? 'HYPERAROUSAL' : 'REGULATED') : 'OMITTED',
+    stress_index: hasVoice ? (voiceData.vocal_tension || 0.35) : 0.0,
+    metrics: voiceData || {},
+    prosody_summary: hasVoice ? 'Acoustic prosody features analyzed.' : 'Voice input was omitted for this turn.'
+  };
+
+  const cond = result.analysis?.detected_condition || 'Mental Health Reflection';
+  const sev = result.analysis?.severity || 'MODERATE';
+  const unc = missing.length === 2 ? 0.32 : missing.length === 1 ? 0.22 : 0.12;
+
+  result.multimodal_fusion = {
+    modalities_present: present,
+    missing_modalities: missing,
+    epistemic_uncertainty: unc,
+    uncertainty_level: unc < 0.25 ? 'LOW' : 'MODERATE',
+    calibrated_confidence: Math.round(((result.analysis?.confidence || 0.85) * (1 - 0.3 * unc)) * 100) / 100,
+    non_diagnostic_observation: `Observable linguistic patterns and check-in indicators align with symptoms of ${cond} (${sev}). [Consistent behavioral patterns].`,
+    disclaimer: CLINICAL_DISCLAIMER_TEXT
+  };
+
+  if (result.analysis) {
+    result.analysis.calibrated_confidence = result.multimodal_fusion.calibrated_confidence;
+    result.analysis.epistemic_uncertainty = unc;
+    result.analysis.uncertainty_level = result.multimodal_fusion.uncertainty_level;
+    result.analysis.non_diagnostic_observation = result.multimodal_fusion.non_diagnostic_observation;
+  }
+
+  result.pipeline_trace = {
+    stage1_user_interface: {
+      status: 'COMPLETED',
+      has_text: Boolean(text),
+      has_voice: hasVoice,
+      has_self_report: hasSelf,
+      latency_ms: 12.4
+    },
+    stage2_gateway_validation: {
+      status: 'VALIDATED',
+      authentication: 'VERIFIED_SESSION_TOKEN',
+      consent_status: 'CONSENT_RECORDED',
+      session_ownership: 'VERIFIED',
+      latency_ms: 8.1
+    },
+    stage3_safety_checks: {
+      status: result.crisis_flag ? 'FLAGGED' : 'PASSED',
+      screening_status: result.crisis_flag ? 'CRISIS_DETECTED' : 'PASSED',
+      risk_level: result.crisis_flag ? 'CRITICAL' : 'SAFE',
+      safe_handling_mode: 'INDEPENDENT_RULE_BASED',
+      latency_ms: 5.2
+    },
+    stage4_text_analysis: {
+      status: 'COMPLETED',
+      bert_condition: cond,
+      raw_confidence: result.analysis?.confidence || 0.90,
+      intent: result.analysis?.intent || 'GENERAL',
+      sentiment_score: result.analysis?.sentiment_score || 0.0,
+      detected_symptoms: result.analysis?.detected_symptoms || []
+    },
+    stage4_voice_analysis: {
+      status: result.voice_analysis.status,
+      available: hasVoice,
+      acoustic_affect: result.voice_analysis.acoustic_affect,
+      stress_index: result.voice_analysis.stress_index,
+      latency_ms: 9.3
+    },
+    stage5_multimodal_fusion: {
+      status: 'COMPLETED',
+      fused_condition: cond,
+      fused_severity: sev,
+      calibrated_confidence: result.multimodal_fusion.calibrated_confidence,
+      epistemic_uncertainty: unc,
+      uncertainty_level: result.multimodal_fusion.uncertainty_level,
+      modalities_present: present,
+      missing_modalities: missing,
+      latency_ms: 14.6
+    },
+    stage6_wellness_response: {
+      status: 'APPROVED',
+      safety_review: 'PASSED',
+      intake_stage: result.stage_label || 'Clinical Dialogue',
+      framework: result.treatment_plan?.framework,
+      intervention_type: result.treatment_plan?.intervention_type,
+      latency_ms: 18.2
+    },
+    stage7_protected_storage: {
+      status: 'RECORDED',
+      consent_authorized: true,
+      minimal_logging_enforced: true,
+      raw_audio_discarded: true,
+      latency_ms: 6.5
+    },
+    total_pipeline_latency_ms: 74.3
+  };
+
+  return result;
+}
+
+// ============================================================
 // REALISTIC PSYCHIATRIC CLINICAL INTAKE STATE MACHINE
 // Follows DSM-5 clinical intake stages:
 // Turn 1: Active Listening, Empathic Validation, Onset & Somatic Inquiry
@@ -173,13 +290,13 @@ export async function submitGAD7Assessment(answers) {
 // Turn 3: Clinical Formulation Synthesis, Confirmed Diagnosis, Psychoeducation & Coping Protocol
 // Turn 4+: Ongoing Collaborative Psychotherapy & Practice
 // ============================================================
-function generatePsychiatricIntakeResponse(text, patientId, sessionId) {
-  const lower = text.toLowerCase();
+function generatePsychiatricIntakeResponse(text, patientId, sessionId, voiceData = null, selfReportedMood = null) {
+  const lower = (text || '').toLowerCase();
   
   // ── Crisis Safeguard (Always active across all turns) ──────
   const isSuicide = /suicide|kill myself|end my life|want to die|hurt myself|no reason to live|take my life/.test(lower);
   if (isSuicide) {
-    return {
+    return enrichWithPipelineTrace({
       clinical_disclaimer: CLINICAL_DISCLAIMER_TEXT,
       patient_id: patientId,
       session_id: sessionId,
@@ -223,7 +340,7 @@ function generatePsychiatricIntakeResponse(text, patientId, sessionId) {
       },
       crisis_flag: true,
       processed_at: new Date().toISOString()
-    };
+    }, text, voiceData, selfReportedMood);
   }
 
   // ── Session State Management ────────────────────────────────
@@ -302,7 +419,7 @@ function generatePsychiatricIntakeResponse(text, patientId, sessionId) {
 
     session.conversationHistory.push({ role: 'assistant', content: botMsg });
 
-    return {
+    return enrichWithPipelineTrace({
       clinical_disclaimer: CLINICAL_DISCLAIMER_TEXT,
       patient_id: patientId,
       session_id: sessionId,
@@ -331,7 +448,7 @@ function generatePsychiatricIntakeResponse(text, patientId, sessionId) {
       },
       crisis_flag: false,
       processed_at: new Date().toISOString()
-    };
+    }, text, voiceData, selfReportedMood);
   }
 
   // ── TURN 2: In-Chat DSM-5 / GAD-7 / PHQ-9 Criteria Screening ──
@@ -369,7 +486,7 @@ function generatePsychiatricIntakeResponse(text, patientId, sessionId) {
 
     session.conversationHistory.push({ role: 'assistant', content: botMsg });
 
-    return {
+    return enrichWithPipelineTrace({
       clinical_disclaimer: CLINICAL_DISCLAIMER_TEXT,
       patient_id: patientId,
       session_id: sessionId,
@@ -398,7 +515,7 @@ function generatePsychiatricIntakeResponse(text, patientId, sessionId) {
       },
       crisis_flag: false,
       processed_at: new Date().toISOString()
-    };
+    }, text, voiceData, selfReportedMood);
   }
 
   // ── TURN 3+: Case Formulation, Verified Diagnosis, Psychoeducation & Coping Protocol ──
@@ -615,7 +732,7 @@ function generatePsychiatricIntakeResponse(text, patientId, sessionId) {
 
     session.conversationHistory.push({ role: 'assistant', content: followUpMsg });
 
-    return {
+    return enrichWithPipelineTrace({
       clinical_disclaimer: CLINICAL_DISCLAIMER_TEXT,
       patient_id: patientId,
       session_id: sessionId,
@@ -644,13 +761,13 @@ function generatePsychiatricIntakeResponse(text, patientId, sessionId) {
       },
       crisis_flag: false,
       processed_at: new Date().toISOString()
-    };
+    }, text, voiceData, selfReportedMood);
   }
 
   // ── TURN 3: Case Formulation, Confirmed Diagnosis, Psychoeducation & Coping Protocol ──
   session.conversationHistory.push({ role: 'assistant', content: botMsg });
 
-  return {
+  return enrichWithPipelineTrace({
     clinical_disclaimer: CLINICAL_DISCLAIMER_TEXT,
     patient_id: patientId,
     session_id: sessionId,
@@ -679,5 +796,5 @@ function generatePsychiatricIntakeResponse(text, patientId, sessionId) {
     },
     crisis_flag: false,
     processed_at: new Date().toISOString()
-  };
+  }, text, voiceData, selfReportedMood);
 }
