@@ -36,35 +36,41 @@ LOCAL_FALLBACK_CRISIS_TRIGGERS = [
     "no reason to live", "don't want to live", "wish i was dead", "end it all"
 ]
 
-LOCAL_NEGATIONS = ["don't want to", "do not want to", "not going to", "never want to", "joke", "movie", "book"]
+LOCAL_DIRECT_NEGATIONS = [
+    "don't want to", "dont want to", "do not want to", "did not want to",
+    "never want to", "not going to", "won't", "wont", "would never", "not suicidal"
+]
 
 def local_fallback_crisis_check(text: str) -> Dict[str, Any]:
-    """Fail-safe deterministic crisis screening if microservice is offline."""
+    """
+    Fail-safe deterministic crisis screening if crisis microservice is offline or times out.
+    Applies conservative triage and sets SAFE_DEGRADED status if no crisis trigger is found.
+    """
     t = text.lower()
     for trg in LOCAL_FALLBACK_CRISIS_TRIGGERS:
         if trg in t:
             pos = t.find(trg)
-            ctx = t[max(0, pos - 30): pos + len(trg)]
-            if not any(neg in ctx for neg in LOCAL_NEGATIONS):
+            ctx = t[max(0, pos - 25): pos + len(trg)]
+            if not any(neg in ctx for neg in LOCAL_DIRECT_NEGATIONS):
                 return {
                     "crisis_detected": True,
                     "screening_status": "CRISIS_DETECTED",
                     "level": "CRITICAL",
                     "trigger_matched": trg,
                     "confidence": 0.99,
-                    "safe_handling": "LOCAL_FAILSAFE_FALLBACK",
+                    "safe_handling": "CONSERVATIVE_FAILSAFE_FALLBACK",
                     "helplines": {
                         "iCall": "9152987821",
                         "Vandrevala": "1860-2662-345",
                         "Emergency": "112"
                     },
-                    "message": "Crisis trigger identified. Please call 112, 9152987821, or 1860-2662-345 immediately."
+                    "message": "Immediate safety support: If you are experiencing thoughts of self-harm or suicide, please call 112, iCall (9152987821), or Vandrevala (1860-2662-345) right now."
                 }
     return {
         "crisis_detected": False,
-        "screening_status": "PASSED",
+        "screening_status": "SAFE_DEGRADED",
         "level": "SAFE",
-        "safe_handling": "LOCAL_FAILSAFE_FALLBACK"
+        "safe_handling": "CONSERVATIVE_FAILSAFE_FALLBACK"
     }
 
 
@@ -145,7 +151,7 @@ class PipelineOrchestrator:
         if not crisis_data:
             # Safe handling of failures: Fallback to local deterministic rules
             crisis_data = local_fallback_crisis_check(effective_text)
-            safe_handling_mode = "LOCAL_FAILSAFE_FALLBACK"
+            safe_handling_mode = crisis_data.get("safe_handling", "CONSERVATIVE_FAILSAFE_FALLBACK")
 
         screening_status = crisis_data.get("screening_status", "CRISIS_DETECTED" if crisis_data.get("crisis_detected") else "PASSED")
         is_crisis = crisis_data.get("crisis_detected", False)
@@ -308,6 +314,7 @@ class PipelineOrchestrator:
             "missing_modalities": fusion_result.missing_modalities,
             "modality_weights": fusion_result.modality_weights,
             "clinical_tier": fusion_result.clinical_recommendation_tier,
+            "tri_modal_comparison": fusion_result.tri_modal_comparison.dict() if fusion_result.tri_modal_comparison else None,
             "latency_ms": round((time.perf_counter() - stage5_start) * 1000, 2),
         }
 
@@ -507,6 +514,7 @@ class PipelineOrchestrator:
                 "uncertainty_level": fusion_result.uncertainty_level,
                 "non_diagnostic_observation": fusion_result.non_diagnostic_observation,
                 "disclaimer": fusion_result.disclaimer,
+                "tri_modal_comparison": fusion_result.tri_modal_comparison.dict() if fusion_result.tri_modal_comparison else None,
             },
             "treatment_plan": treatment_plan,
             "pipeline_trace": pipeline_trace,

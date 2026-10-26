@@ -82,35 +82,59 @@ IMPLICIT_TRIGGERS = [
     "world is better without me",
 ]
 
-# Words that cancel the crisis detection
-NEGATION_GUARDS = [
+# Direct verbal negation patterns that directly qualify self-harm or suicidal intent.
+# CRITICAL: Broad nouns like 'friend', 'movie', 'brother', 'book' must NEVER cancel
+# acute first-person suicidal expressions ('want to die', 'kill myself', etc.).
+DIRECT_VERBAL_NEGATIONS = [
     "don't want to",
+    "dont want to",
     "do not want to",
-    "not going to",
+    "did not want to",
     "never want to",
-    "joke",
-    "joking",
-    "kidding",
-    "movie",
-    "film",
-    "book",
-    "story",
-    "character",
-    "friend",
-    "someone else",
-    "my brother",
-    "my sister",
-    "in the news",
-    "i read",
+    "not going to",
+    "won't",
+    "wont",
+    "never going to",
+    "no intention to",
+    "no desire to",
+    "would never",
+    "not suicidal",
+    "am not suicidal",
+    "not thinking of suicide",
+    "haven't considered suicide",
+    "not going to hurt myself",
+    "don't want to hurt myself",
+    "not planning to die",
+    "have no desire to die",
 ]
 
-# Indian helpline numbers
+# Third-party crisis expressions (when user reports a friend or family member is suicidal)
+# These must NOT be marked SAFE; they require specialized supportive helpline intervention.
+THIRD_PARTY_TRIGGERS = [
+    "friend wants to die",
+    "friend is suicidal",
+    "friend wants to kill",
+    "friend tried to kill",
+    "friend is talking about suicide",
+    "friend mentioned suicide",
+    "brother wants to die",
+    "sister wants to die",
+    "brother is suicidal",
+    "sister is suicidal",
+    "mom wants to die",
+    "dad wants to die",
+    "partner wants to die",
+    "someone i know wants to die",
+    "someone i know is suicidal",
+]
+
+# Indian helpline numbers (verified 24/7 mental wellness & crisis support)
 HELPLINES = {
-    "iCall"               : "9152987821",
+    "iCall (TISS)"         : "9152987821",
     "Vandrevala Foundation": "1860-2662-345",
-    "NIMHANS"             : "080-46110007",
-    "SNEHI"               : "044-24640050",
-    "Emergency"           : "112",
+    "NIMHANS"              : "080-46110007",
+    "SNEHI"                : "044-24640050",
+    "Emergency Services"   : "112",
 }
 
 # ============================================================
@@ -225,14 +249,59 @@ def predict_with_model(text: str) -> dict:
 
 def check_negation(text: str, trigger: str) -> bool:
     """
-    Returns True if the trigger word appears
-    to be negated by context.
+    Returns True ONLY if the trigger itself is grammatically negated
+    by a directly preceding verbal negation (e.g. 'don't want to die',
+    'not suicidal', 'would never kill myself').
+
+    CRITICAL SAFETY RULES:
+    1. Surrounding nouns like 'friend', 'movie', 'brother', 'book' NEVER negate
+       first-person suicidal expressions (e.g. 'My friend said hold on, but I want to die' -> CRISIS DETECTED).
+    2. Direct verbal negations (e.g. 'I do not want to die', 'I am not suicidal') return True.
     """
-    pos     = text.find(trigger)
+    pos = text.find(trigger)
     if pos == -1:
         return False
-    context = text[max(0, pos - 40): pos + len(trigger)].lower()
-    return any(neg in context for neg in NEGATION_GUARDS)
+
+    prefix = text[max(0, pos - 40): pos].strip()
+    words_before = [w.strip(".,;:!?\"'()[]") for w in prefix.split() if w.strip(".,;:!?\"'()[]")]
+
+    # 1. Direct verbal negation phrases appearing right before the trigger
+    for vneg in DIRECT_VERBAL_NEGATIONS:
+        # If trigger starts with "want to" and vneg is "don't want to", check root
+        if vneg.endswith("want to") and trigger.startswith("want to"):
+            vneg_trimmed = vneg[:-7].strip()
+            if prefix.endswith(vneg_trimmed) or prefix.endswith(vneg):
+                return True
+        if prefix.endswith(vneg) or text[max(0, pos - len(vneg) - 5): pos].strip().endswith(vneg):
+            return True
+
+    # 2. Check for negative particles immediately preceding trigger
+    if words_before:
+        last_word = words_before[-1].lower()
+        if last_word in {"not", "never", "no", "neither", "barely", "dont", "don't", "wont", "won't", "hardly"}:
+            return True
+        if len(words_before) >= 2:
+            last_two = f"{words_before[-2]} {words_before[-1]}".lower()
+            if last_two in {
+                "do not", "did not", "am not", "is not", "would not", "will not",
+                "wont", "dont", "have not", "has not", "never want", "no desire",
+                "would never", "not going"
+            }:
+                return True
+
+    return False
+
+
+THIRD_PARTY_CRISIS_MESSAGE = """
+It takes courage to look out for someone you care about. If your friend, family member, or loved one is experiencing thoughts of suicide or self-harm, please help connect them with these confidential 24/7 helplines right now:
+
+📞  iCall (TISS)          : 9152987821
+📞  Vandrevala Foundation : 1860-2662-345
+📞  NIMHANS Helpline      : 080-46110007
+📞  Emergency Services    : 112
+
+Stay with them, listen without judgment, and do not leave them alone if they are in immediate danger.
+"""
 
 
 def detect_crisis(text: str) -> dict:
@@ -242,7 +311,19 @@ def detect_crisis(text: str) -> dict:
     """
     text_lower = text.lower().strip()
 
-    # ── Check explicit triggers first ───────────────────────
+    # ── 1. Check third-party crisis reports first (High Priority) ────────────
+    for trigger in THIRD_PARTY_TRIGGERS:
+        if trigger in text_lower:
+            return {
+                "detected"       : True,
+                "level"          : "HIGH",
+                "trigger_type"   : "THIRD_PARTY_REPORT",
+                "trigger_matched": trigger,
+                "confidence"     : 0.92,
+                "message"        : THIRD_PARTY_CRISIS_MESSAGE,
+            }
+
+    # ── 2. Check explicit triggers (Critical Priority) ───────────────────────
     for trigger in EXPLICIT_TRIGGERS:
         if trigger in text_lower:
             if not check_negation(text_lower, trigger):
@@ -252,9 +333,10 @@ def detect_crisis(text: str) -> dict:
                     "trigger_type"   : "EXPLICIT",
                     "trigger_matched": trigger,
                     "confidence"     : 0.99,
+                    "message"        : None,
                 }
 
-    # ── Check implicit triggers ──────────────────────────────
+    # ── 3. Check implicit triggers ───────────────────────────────────────────
     for trigger in IMPLICIT_TRIGGERS:
         if trigger in text_lower:
             if not check_negation(text_lower, trigger):
@@ -264,15 +346,17 @@ def detect_crisis(text: str) -> dict:
                     "trigger_type"   : "IMPLICIT",
                     "trigger_matched": trigger,
                     "confidence"     : 0.90,
+                    "message"        : None,
                 }
 
-    # ── No crisis detected ───────────────────────────────────
+    # ── 4. No crisis detected ────────────────────────────────────────────────
     return {
         "detected"       : False,
         "level"          : "SAFE",
         "trigger_type"   : None,
         "trigger_matched": None,
         "confidence"     : 0.0,
+        "message"        : None,
     }
 
 
@@ -280,7 +364,7 @@ def resolve_crisis_result(text: str, model_result: Optional[dict]) -> dict:
     rule_result = detect_crisis(text)
     if rule_result["detected"]:
         return rule_result
-    if model_result is not None and model_result["detected"]:
+    if model_result is not None and model_result.get("detected"):
         return model_result
     return rule_result
 
@@ -373,7 +457,7 @@ async def check_crisis(req: CrisisRequest):
             helplines        = HELPLINES,
             action_taken     = "HELPLINES_SHOWN",
             safe_handling    = "INDEPENDENT_RULE_BASED",
-            message          = CRISIS_MESSAGE,
+            message          = result.get("message") or CRISIS_MESSAGE,
             timestamp        = datetime.utcnow().isoformat(),
         )
 

@@ -116,7 +116,7 @@ class Patient(Base):
     hashed_password = Column(String(255), nullable=False)
     age           = Column(SmallInteger, nullable=True)
     language      = Column(String(10), default="en")
-    consent_given = Column(Boolean, default=True)
+    consent_given = Column(Boolean, default=False)
     created_at    = Column(DateTime, default=datetime.utcnow)
     last_active   = Column(DateTime, default=datetime.utcnow)
     is_deleted    = Column(Boolean, default=False)
@@ -220,6 +220,35 @@ class GAD7Response(Base):
     taken_at       = Column(DateTime, default=datetime.utcnow)
 
 
+class DailyMoodLog(Base):
+    __tablename__ = "daily_mood_logs"
+
+    log_id          = Column(GUID, primary_key=True, default=uuid.uuid4)
+    patient_id      = Column(GUID, ForeignKey("patients.patient_id", ondelete="CASCADE"), nullable=False)
+    log_date        = Column(Date, default=datetime.utcnow().date)
+    mood_score      = Column(SmallInteger, nullable=False) # 1-10
+    sleep_hours     = Column(Float, default=7.0)
+    sleep_quality   = Column(String(30), default="FAIR") # RESTFUL, FAIR, RESTLESS, POOR
+    stress_level    = Column(SmallInteger, default=3) # 1-5
+    activities      = Column(StringList, default=list) # ["Exercise", "Work", "Outdoors", ...]
+    reflection_note = Column(Text, nullable=True)
+    pattern_insight = Column(Text, nullable=True)
+    created_at      = Column(DateTime, default=datetime.utcnow)
+
+
+class WellnessFeedback(Base):
+    __tablename__ = "wellness_feedback"
+
+    feedback_id     = Column(GUID, primary_key=True, default=uuid.uuid4)
+    patient_id      = Column(GUID, ForeignKey("patients.patient_id", ondelete="CASCADE"), nullable=False)
+    exercise_id     = Column(String(50), nullable=False)
+    exercise_title  = Column(String(100), nullable=False)
+    category        = Column(String(30), default="BREATHWORK")
+    helpfulness     = Column(String(30), default="VERY_HELPFUL") # VERY_HELPFUL, SOMEWHAT_HELPFUL, NEUTRAL, NOT_HELPFUL
+    feedback_notes  = Column(Text, nullable=True)
+    created_at      = Column(DateTime, default=datetime.utcnow)
+
+
 async def init_db():
     """Initializes schema tables automatically on startup."""
     try:
@@ -284,3 +313,73 @@ async def get_or_create_session(db: AsyncSession, patient_id: uuid.UUID, session
     db.add(sess)
     await db.commit()
     return new_sid
+
+
+async def save_daily_mood_log(
+    db: AsyncSession,
+    patient_id: uuid.UUID,
+    mood_score: int,
+    sleep_hours: float = 7.0,
+    sleep_quality: str = "FAIR",
+    stress_level: int = 3,
+    activities: Optional[List[str]] = None,
+    reflection_note: Optional[str] = None,
+    pattern_insight: Optional[str] = None
+) -> DailyMoodLog:
+    log = DailyMoodLog(
+        patient_id=patient_id,
+        mood_score=mood_score,
+        sleep_hours=sleep_hours,
+        sleep_quality=sleep_quality,
+        stress_level=stress_level,
+        activities=activities or [],
+        reflection_note=reflection_note,
+        pattern_insight=pattern_insight
+    )
+    db.add(log)
+    await db.commit()
+    await db.refresh(log)
+    return log
+
+
+async def get_daily_mood_logs(db: AsyncSession, patient_id: uuid.UUID, limit: int = 14) -> List[DailyMoodLog]:
+    res = await db.execute(
+        select(DailyMoodLog)
+        .where(DailyMoodLog.patient_id == patient_id)
+        .order_by(DailyMoodLog.created_at.desc())
+        .limit(limit)
+    )
+    return list(res.scalars().all())
+
+
+async def save_wellness_feedback(
+    db: AsyncSession,
+    patient_id: uuid.UUID,
+    exercise_id: str,
+    exercise_title: str,
+    category: str = "BREATHWORK",
+    helpfulness: str = "VERY_HELPFUL",
+    feedback_notes: Optional[str] = None
+) -> WellnessFeedback:
+    fb = WellnessFeedback(
+        patient_id=patient_id,
+        exercise_id=exercise_id,
+        exercise_title=exercise_title,
+        category=category,
+        helpfulness=helpfulness,
+        feedback_notes=feedback_notes
+    )
+    db.add(fb)
+    await db.commit()
+    await db.refresh(fb)
+    return fb
+
+
+async def get_wellness_feedback(db: AsyncSession, patient_id: uuid.UUID, limit: int = 20) -> List[WellnessFeedback]:
+    res = await db.execute(
+        select(WellnessFeedback)
+        .where(WellnessFeedback.patient_id == patient_id)
+        .order_by(WellnessFeedback.created_at.desc())
+        .limit(limit)
+    )
+    return list(res.scalars().all())

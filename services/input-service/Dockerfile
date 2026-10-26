@@ -10,6 +10,8 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY db.py .
+COPY voice_analyzer.py .
+COPY multimodal_fusion.py .
 COPY orchestrator.py .
 COPY main.py .
 

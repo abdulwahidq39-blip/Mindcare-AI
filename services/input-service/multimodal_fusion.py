@@ -17,6 +17,18 @@ class SelfReportedMoodCheckin(BaseModel):
     primary_tag: Optional[str] = Field(None, description="Optional focus tag (e.g. Work Stress, Panic Surge)")
 
 
+class TriModalComparativeAnalysis(BaseModel):
+    text_only: Dict[str, Any]
+    audio_only: Dict[str, Any]
+    combined: Dict[str, Any]
+    cross_modal_discordance: float
+    discordance_explanation: str
+    epistemic_uncertainty: float
+    uncertainty_signal_disclaimer: str = (
+        "Acoustic features are treated as uncertain physiological signals rather than conclusive proof of someone's emotional or clinical state."
+    )
+
+
 class MultimodalFusionResult(BaseModel):
     fused_condition: str
     fused_severity: str
@@ -33,6 +45,7 @@ class MultimodalFusionResult(BaseModel):
     non_diagnostic_observation: str
     clinical_recommendation_tier: str
     disclaimer: str
+    tri_modal_comparison: Optional[TriModalComparativeAnalysis] = None
 
 
 def compute_shannon_entropy(probabilities: Dict[str, float]) -> float:
@@ -204,6 +217,86 @@ def fuse_multimodal_signals(
         "In a crisis, immediately contact emergency services (112) or professional helplines."
     )
 
+    # 7. Tri-Modal Comparative Analysis (Research Contribution: Text-Only vs. Audio-Only vs. Combined Fused)
+    if has_voice:
+        audio_affect = voice_result.acoustic_affect
+        stress = voice_result.stress_index
+        pitch_f0 = voice_result.metrics.get("pitch_f0_mean_hz", 0.0) if voice_result.metrics else 0.0
+        tempo_wpm = voice_result.metrics.get("speaking_rate_wpm", 0.0) if voice_result.metrics else 0.0
+
+        if audio_affect == "HYPERAROUSAL" or stress >= 0.65:
+            audio_pred_cond = "Anxiety / Panic Surge"
+            audio_conf = round(min(0.92, 0.55 + stress * 0.35), 2)
+            audio_probs = {"Anxiety": audio_conf, "Stress": round(audio_conf * 0.7, 2), "Normal": round(max(0.05, 1.0 - audio_conf), 2)}
+        elif audio_affect == "FLAT_AFFECT" or (pitch_f0 > 0 and pitch_f0 < 130 and tempo_wpm < 105):
+            audio_pred_cond = "Depressive Psychomotor Slowing"
+            audio_conf = 0.75
+            audio_probs = {"Depression": 0.75, "Stress": 0.15, "Normal": 0.10}
+        else:
+            audio_pred_cond = "Regulated Baseline (Normal)"
+            audio_conf = 0.82
+            audio_probs = {"Normal": 0.82, "Anxiety": 0.10, "Depression": 0.08}
+
+        audio_only_data = {
+            "status": "AVAILABLE",
+            "inferred_condition": audio_pred_cond,
+            "confidence": audio_conf,
+            "acoustic_affect": audio_affect,
+            "stress_index": stress,
+            "pitch_f0_mean_hz": pitch_f0,
+            "speaking_rate_wpm": tempo_wpm,
+            "probabilities": audio_probs,
+            "autonomic_state": voice_result.polyvagal_vocal_cue,
+        }
+    else:
+        audio_only_data = {
+            "status": "OMITTED_INPUT",
+            "inferred_condition": "Awaiting Voice Audio",
+            "confidence": 0.0,
+            "acoustic_affect": "OMITTED",
+            "stress_index": 0.0,
+            "probabilities": {},
+            "autonomic_state": "UNKNOWN",
+        }
+
+    text_only_data = {
+        "status": "AVAILABLE",
+        "condition": text_condition,
+        "confidence": round(text_confidence, 3),
+        "sentiment_score": sentiment_score,
+        "intent": intent,
+        "detected_symptoms": detected_symptoms,
+        "class_probabilities": class_probabilities or {text_condition: round(text_confidence, 2)},
+    }
+
+    combined_data = {
+        "status": "FUSED",
+        "fused_condition": fused_condition,
+        "calibrated_confidence": calibrated_confidence,
+        "fused_severity": fused_severity,
+        "fused_polyvagal_state": fused_polyvagal,
+        "modality_weights": weights,
+    }
+
+    if not has_voice:
+        discordance_desc = "Single-modality baseline (text only). Cross-modal discordance is zero."
+    elif discordance < 0.20:
+        discordance_desc = f"High cross-modal concordance: Text linguistic cues ({text_condition}) directly align with vocal acoustic affect ({voice_result.acoustic_affect})."
+    elif discordance < 0.45:
+        discordance_desc = f"Moderate cross-modal divergence: Acoustic features reflect {voice_result.acoustic_affect} with tension {voice_result.stress_index}, partially modulating text condition {text_condition}."
+    else:
+        discordance_desc = f"High cross-modal discordance: Notable gap between linguistic content ({text_condition}) and acoustic prosodic state ({voice_result.acoustic_affect}). Epistemic uncertainty is elevated."
+
+    tri_modal = TriModalComparativeAnalysis(
+        text_only=text_only_data,
+        audio_only=audio_only_data,
+        combined=combined_data,
+        cross_modal_discordance=discordance,
+        discordance_explanation=discordance_desc,
+        epistemic_uncertainty=uncertainty,
+        uncertainty_signal_disclaimer="Acoustic features are treated as uncertain physiological signals rather than conclusive proof of someone's emotional or clinical state."
+    )
+
     return MultimodalFusionResult(
         fused_condition=fused_condition,
         fused_severity=fused_severity,
@@ -220,4 +313,5 @@ def fuse_multimodal_signals(
         non_diagnostic_observation=observation,
         clinical_recommendation_tier=recommendation_tier,
         disclaimer=disclaimer,
+        tri_modal_comparison=tri_modal,
     )

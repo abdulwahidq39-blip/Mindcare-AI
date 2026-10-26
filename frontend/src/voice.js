@@ -98,7 +98,11 @@ export class VoiceInputController {
         console.warn('Recognition start warning:', err);
       }
     } else {
-      this.simulateVoiceInput();
+      // Browser SpeechRecognition is not supported
+      this.setRecordingState(true);
+      if (this.inputElement && !this.inputElement.value.trim()) {
+        this.inputElement.placeholder = "Microphone listening for acoustic prosody... Type your thoughts here.";
+      }
     }
   }
 
@@ -108,6 +112,14 @@ export class VoiceInputController {
         this.recognition.stop();
       } catch (err) {
         console.warn('Stop error:', err);
+      }
+    } else {
+      this.stopAudioAnalysis();
+      this.setRecordingState(false);
+      const transcript = this.inputElement ? this.inputElement.value.trim() : '';
+      const voiceData = this.finalizeVoiceData(transcript);
+      if (this.onTranscriptionComplete && voiceData) {
+        this.onTranscriptionComplete(transcript, voiceData);
       }
     }
     this.stopAudioAnalysis();
@@ -277,42 +289,98 @@ export class VoiceInputController {
     }
   }
 
-  simulateVoiceInput() {
-    this.setRecordingState(true);
-    const mockPhrases = [
-      { text: "I have sudden chest tightness and racing heart, feeling like a panic attack", pitch: 215, sd: 46, wpm: 172, tension: 0.75 },
-      { text: "I feel completely exhausted, unmotivated, and numb inside for several weeks", pitch: 125, sd: 11, wpm: 92, tension: 0.20 },
-      { text: "I have extreme work pressure and burnout, my head aches and I cannot sleep", pitch: 170, sd: 28, wpm: 140, tension: 0.52 },
-    ];
-    const picked = mockPhrases[Math.floor(Math.random() * mockPhrases.length)];
+  notifySpeechUnsupported() {
+    console.info('SpeechRecognition API is not available in this browser. Live acoustic analysis remains active.');
+  }
 
-    let current = '';
-    let idx = 0;
-    const interval = setInterval(() => {
-      if (idx < picked.text.length) {
-        current += picked.text[idx];
-        if (this.inputElement) this.inputElement.value = current;
-        idx++;
-      } else {
-        clearInterval(interval);
-        setTimeout(() => {
-          this.setRecordingState(false);
-          const voiceData = {
-            transcript: picked.text,
-            pitch_mean_hz: picked.pitch,
-            pitch_variability: picked.sd,
-            speaking_rate_wpm: picked.wpm,
-            energy_rms: 0.42,
-            pause_ratio: 0.18,
-            vocal_tension: picked.tension,
-            duration_seconds: 4.2
-          };
-          this.latestVoiceData = voiceData;
-          if (this.onTranscriptionComplete) {
-            this.onTranscriptionComplete(picked.text, voiceData);
+  // ============================================================
+  // Audio File Upload Decoding & Acoustic Prosody Feature Extraction
+  // Decodes .wav, .mp3, .m4a, .ogg audio files in-browser
+  // ============================================================
+  async decodeAudioFile(file) {
+    if (!file) return null;
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      const ctx = new AudioCtx();
+      const arrayBuffer = await file.arrayBuffer();
+      const audioBuffer = await ctx.decodeAudioData(arrayBuffer);
+
+      const channelData = audioBuffer.getChannelData(0);
+      const sampleRate = audioBuffer.sampleRate;
+      const duration = audioBuffer.duration;
+      const windowSize = 2048;
+      const step = 1024;
+
+      const pitchSamples = [];
+      const volumeSamples = [];
+      let silenceWindows = 0;
+      let totalWindows = 0;
+
+      for (let offset = 0; offset + windowSize < channelData.length; offset += step) {
+        totalWindows++;
+        const slice = channelData.subarray(offset, offset + windowSize);
+
+        // Calculate RMS
+        let sum = 0;
+        for (let i = 0; i < slice.length; i++) {
+          sum += slice[i] * slice[i];
+        }
+        const rms = Math.sqrt(sum / slice.length);
+        volumeSamples.push(rms);
+
+        if (rms < 0.02) {
+          silenceWindows++;
+        } else {
+          // Pitch estimation via Autocorrelation
+          const pitch = this.estimatePitch(slice, sampleRate);
+          if (pitch && pitch >= 65 && pitch <= 450) {
+            pitchSamples.push(pitch);
           }
-        }, 500);
+        }
       }
-    }, 35);
+
+      ctx.close().catch(() => {});
+
+      // Calculate statistics
+      let meanPitch = 160.0;
+      let pitchSD = 25.0;
+      if (pitchSamples.length > 3) {
+        const sum = pitchSamples.reduce((a, b) => a + b, 0);
+        meanPitch = sum / pitchSamples.length;
+        const variance = pitchSamples.reduce((a, b) => a + Math.pow(b - meanPitch, 2), 0) / pitchSamples.length;
+        pitchSD = Math.sqrt(variance);
+      }
+
+      let meanRms = 0.30;
+      if (volumeSamples.length > 0) {
+        meanRms = volumeSamples.reduce((a, b) => a + b, 0) / volumeSamples.length;
+      }
+
+      const pauseRatio = totalWindows > 0 ? silenceWindows / totalWindows : 0.15;
+      const activeDuration = Math.max(1.0, duration * (1.0 - pauseRatio));
+      const estimatedWords = Math.round(activeDuration * 2.5); // ~150 wpm average speech
+      const wpm = Math.round((estimatedWords / Math.max(0.5, duration)) * 60);
+
+      const vocalTension = Math.min(1.0, (pitchSD / 50.0) * 0.5 + (wpm / 180.0) * 0.5);
+
+      const voiceData = {
+        transcript: `[Audio File Decoded: "${file.name}"]`,
+        audio_filename: file.name,
+        pitch_mean_hz: Math.round(meanPitch * 10) / 10,
+        pitch_variability: Math.round(pitchSD * 10) / 10,
+        speaking_rate_wpm: wpm,
+        energy_rms: Math.round(meanRms * 100) / 100,
+        pause_ratio: Math.round(pauseRatio * 100) / 100,
+        vocal_tension: Math.round(vocalTension * 100) / 100,
+        duration_seconds: Math.round(duration * 10) / 10
+      };
+
+      this.latestVoiceData = voiceData;
+      return voiceData;
+    } catch (err) {
+      console.error('Audio file decoding error:', err);
+      return null;
+    }
   }
 }
+
