@@ -186,9 +186,15 @@ function renderNumbers(logs) {
 
   const state = parts.patterns?.dominant_state;
   if (state) {
+    $('kpiState').dataset.state = state.state ?? '';
     show('kpiState', STATE_NAMES[state.state] ?? 'Not known yet',
       `${state.percent}% of ${state.messages} chat replies that showed a sign. An estimate from your words, not a measurement.`);
-  } else show('kpiState', NOTHING_YET, hint('patterns', 'Shows after you have used the chat. It is an estimate from your words, not a measurement.'));
+  } else {
+    $('kpiState').dataset.state = '';
+    show('kpiState', NOTHING_YET, hint('patterns', 'Shows after you have used the chat. It is an estimate from your words, not a measurement.'));
+  }
+
+  $('checkinTodayDateBadge').textContent = `Today · ${formatDate(today)}`;
 }
 
 function renderCharts(logs) {
@@ -204,9 +210,12 @@ function renderCharts(logs) {
       ...range, name: 'Mood, 1 to 10', points: days.map((d) => ({ date: d.date, value: d.mood })),
       min: 1, max: 10, ticks: [1, 5, 10], format: (v) => `${Math.round(v * 10) / 10} out of 10`,
     });
+    const sleepMax = Math.max(12, ...days.map((d) => d.sleep ?? 0));
+    const sleepStep = sleepMax <= 12 ? 6 : Math.ceil(sleepMax / 2);
+    const sleepTicks = [0, sleepStep, sleepStep * 2];
     addLineChart(moodChart, {
       ...range, name: 'Sleep, in hours', points: days.map((d) => ({ date: d.date, value: d.sleep })), series: 'series-b',
-      min: 0, max: Math.max(12, ...days.map((d) => d.sleep ?? 0)), ticks: [0, 6, 12], format: hoursText,
+      min: 0, max: sleepTicks[2], ticks: sleepTicks, format: hoursText,
     });
     moodChart.append(el('p', { class: 'small muted' }, 'Days without an entry are left empty. Two entries on one day are shown as their average mood.'));
   } else {
@@ -231,13 +240,13 @@ function renderCharts(logs) {
 function renderPatterns(logs) {
   const insights = parts.patterns?.insights ?? [];
   $('patternList').replaceChildren(...(insights.length
-    ? insights.map((text) => el('p', { class: 'note note-info' }, text))
-    : [el('p', { class: 'empty' }, hint('patterns', patternHint(byDay(logs).length)))]));
+    ? insights.map((text) => el('li', { class: 'note note-info' }, text))
+    : [el('li', { class: 'empty' }, hint('patterns', patternHint(byDay(logs).length)))]));
 }
 
 function renderJournal() {
   const entries = parts.journal ?? [];
-  $('journalList').replaceChildren(...entries.map((entry) => el('div', { class: 'list-item' },
+  $('journalList').replaceChildren(...entries.map((entry) => el('li', { class: 'list-item' },
     el('strong', {}, entry.title),
     el('p', { class: 'small muted' }, `${formatDate(entry.created_at)}, ${entry.kind === 'pattern' ? 'something you noticed' : 'from an exercise'}`),
     formatText(entry.text))));
@@ -458,6 +467,15 @@ export function initDashboard() {
   $('moodForm').noValidate = true; // our own messages are calmer than the browser's
   $('moodForm').addEventListener('submit', saveMood);
   $('patternForm').addEventListener('submit', savePattern);
+  $('patternChipsRow').addEventListener('click', (event) => {
+    const chip = event.target?.closest?.('.dash-pattern-chip');
+    if (!chip) return;
+    const text = chip.getAttribute('data-pattern');
+    if (!text) return;
+    const input = $('patternInput');
+    input.value = text;
+    input.focus();
+  });
   $('dashPrint').addEventListener('click', printSummary);
 
   const isOpen = () => !$('dashboardView').hidden;

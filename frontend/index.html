@@ -245,98 +245,171 @@
       </section>
 
       <!-- ============ Dashboard ============ -->
-      <section id="dashboardView" class="view" aria-labelledby="dashboardHeading" hidden>
-        <div class="view-head">
-          <h1 id="dashboardHeading" tabindex="-1">Dashboard</h1>
+      <section id="dashboardView" class="view dash-view" aria-labelledby="dashboardHeading" hidden>
+        <div class="dash-head">
+          <div>
+            <h1 id="dashboardHeading" tabindex="-1">Longitudinal Mood Intelligence &amp; Lifestyle Tracking</h1>
+            <p class="muted">Direct daily self-reporting of mood, sleep, stress, and lifestyle context to uncover personal regulation rhythms. Until there is enough, you will see “–”.</p>
+          </div>
           <button id="dashPrint" class="btn btn-secondary btn-small" type="button">Print my summary</button>
         </div>
-        <p class="muted">Only what you enter yourself appears here. Until there is enough, you will see “–”.</p>
 
-        <div class="grid">
-          <div class="card"><h2 class="muted small">Latest mood</h2><p id="kpiMood" class="kpi">–</p><p id="kpiMoodNote" class="muted small"></p></div>
-          <div class="card"><h2 class="muted small">Average sleep</h2><p id="kpiSleep" class="kpi">–</p><p id="kpiSleepNote" class="muted small"></p></div>
-          <div class="card"><h2 class="muted small">Days in a row</h2><p id="kpiStreak" class="kpi">–</p><p id="kpiStreakNote" class="muted small"></p></div>
-          <div class="card"><h2 class="muted small">Most common state in your chats</h2><p id="kpiState" class="kpi">–</p><p id="kpiStateNote" class="muted small"></p></div>
+        <div class="dash-banner">
+          <span class="dash-banner-badge">Direct Self-Reporting</span>
+          <p class="dash-banner-text">
+            <strong>The key distinction:</strong> You record how you feel directly each day rather than claiming an AI model has discovered a hidden condition. Tracking your sleep, stress, and daily habits gives context that cannot be read reliably from a single message.
+          </p>
         </div>
 
-        <div class="grid grid-wide">
-          <section class="card stack" aria-labelledby="moodFormHeading">
-            <h2 id="moodFormHeading" class="card-title">How was today?</h2>
-            <p class="muted small">Only the mood is needed. Skip anything you do not want to answer.</p>
-            <form id="moodForm" class="stack" method="dialog">
-              <div class="field">
-                <label for="formMood">Mood today</label>
-                <input id="formMood" type="range" min="1" max="10" step="1" aria-describedby="formMoodValue" />
-                <p class="range-ends muted small" aria-hidden="true"><span>1, very low</span><span>10, very good</span></p>
-                <p id="formMoodValue">Not chosen yet</p>
-              </div>
-              <div class="field">
-                <label for="formSleepHours">Hours slept last night</label>
-                <input id="formSleepHours" type="number" min="0" max="24" step="any" inputmode="decimal" />
-              </div>
-              <fieldset class="field">
-                <legend>How did you sleep?</legend>
-                <div class="row">
-                  <label><input type="radio" name="sleepQuality" value="Well" /> Well</label>
-                  <label><input type="radio" name="sleepQuality" value="Okay" /> Okay</label>
-                  <label><input type="radio" name="sleepQuality" value="Restless" /> Restless</label>
-                  <label><input type="radio" name="sleepQuality" value="Hardly at all" /> Hardly at all</label>
-                </div>
-              </fieldset>
-              <fieldset class="field">
-                <legend>How stressful was today?</legend>
-                <div class="row">
-                  <label><input type="radio" name="stressLevel" value="1" /> 1, calm</label>
-                  <label><input type="radio" name="stressLevel" value="2" /> 2</label>
-                  <label><input type="radio" name="stressLevel" value="3" /> 3</label>
-                  <label><input type="radio" name="stressLevel" value="4" /> 4</label>
-                  <label><input type="radio" name="stressLevel" value="5" /> 5, very stressful</label>
-                </div>
-              </fieldset>
-              <fieldset class="field">
-                <legend>What was part of your day?</legend>
-                <div class="row">
-                  <label><input type="checkbox" name="activities" value="Exercise" /> Exercise</label>
-                  <label><input type="checkbox" name="activities" value="Time outdoors" /> Time outdoors</label>
-                  <label><input type="checkbox" name="activities" value="Breathing or meditation" /> Breathing or meditation</label>
-                  <label><input type="checkbox" name="activities" value="Time with others" /> Time with others</label>
-                  <label><input type="checkbox" name="activities" value="Study or work pressure" /> Study or work pressure</label>
-                  <label><input type="checkbox" name="activities" value="Late screen time" /> Late screen time</label>
-                  <label><input type="checkbox" name="activities" value="A lot of coffee or tea" /> A lot of coffee or tea</label>
-                </div>
-              </fieldset>
-              <div class="field">
-                <label for="formNote">Anything you want to remember?</label>
-                <textarea id="formNote" rows="3" maxlength="5000"></textarea>
-              </div>
-              <div><button id="formSave" class="btn btn-primary" type="submit">Save today</button></div>
-              <p id="formMessage" role="status"></p>
-            </form>
-          </section>
-
-          <div class="stack">
-            <section class="card stack" aria-labelledby="sleepMoodHeading">
-              <h2 id="sleepMoodHeading" class="card-title">Sleep and mood</h2>
-              <div id="sleepMoodChart" class="stack"></div>
-            </section>
-            <section class="card stack" aria-labelledby="sentimentHeading">
-              <h2 id="sentimentHeading" class="card-title">Tone of your messages, last 7 days</h2>
-              <p class="muted small">A word count guesses whether your words sound positive or negative. It can be wrong.</p>
-              <div id="sentimentChart" class="stack"></div>
-            </section>
+        <div class="dash-kpi-grid">
+          <div class="card dash-kpi-card dash-kpi-mood">
+            <h2 class="dash-kpi-title">Latest mood</h2>
+            <p id="kpiMood" class="kpi">–</p>
+            <p id="kpiMoodNote" class="muted small"></p>
+          </div>
+          <div class="card dash-kpi-card dash-kpi-sleep">
+            <h2 class="dash-kpi-title">Average sleep</h2>
+            <p id="kpiSleep" class="kpi">–</p>
+            <p id="kpiSleepNote" class="muted small"></p>
+          </div>
+          <div class="card dash-kpi-card dash-kpi-streak">
+            <h2 class="dash-kpi-title">Days in a row</h2>
+            <p id="kpiStreak" class="kpi">–</p>
+            <p id="kpiStreakNote" class="muted small"></p>
+          </div>
+          <div class="card dash-kpi-card dash-kpi-state">
+            <h2 class="dash-kpi-title">Most common state in your chats</h2>
+            <p id="kpiState" class="kpi dash-kpi-state-val">–</p>
+            <p id="kpiStateNote" class="muted small"></p>
           </div>
         </div>
 
-        <div class="grid grid-wide">
-          <section class="card stack" aria-labelledby="patternHeading">
-            <h2 id="patternHeading" class="card-title">Patterns in your entries</h2>
-            <ul id="patternList" class="list"></ul>
+        <section class="card dash-checkin-card stack" aria-labelledby="moodFormHeading">
+          <div class="dash-card-head">
+            <div>
+              <h2 id="moodFormHeading" class="card-title">Daily Rhythm Check-In</h2>
+              <p class="muted small">Only the mood is needed. Take a minute to check in and skip anything you do not want to answer.</p>
+            </div>
+            <span id="checkinTodayDateBadge" class="pill pill-info">Today</span>
+          </div>
+          <form id="moodForm" class="stack" method="dialog">
+            <div class="dash-form-grid">
+              <div class="field dash-mood-box">
+                <div class="dash-label-row">
+                  <label for="formMood">How was today? (Mood rating)</label>
+                  <output id="formMoodValue" for="formMood" class="pill pill-info">Not chosen yet</output>
+                </div>
+                <input id="formMood" type="range" min="1" max="10" step="1" aria-describedby="formMoodValue" />
+                <p class="range-ends muted small" aria-hidden="true"><span>1, very low</span><span>5, in between</span><span>10, very good</span></p>
+              </div>
+              <div class="field">
+                <label for="formSleepHours">Sleep duration &amp; quality</label>
+                <div class="dash-sleep-row">
+                  <input id="formSleepHours" type="number" min="0" max="24" step="any" inputmode="decimal" placeholder="e.g. 7.5" />
+                  <span class="dash-unit muted small">hours last night</span>
+                </div>
+                <fieldset class="field dash-sub-fieldset">
+                  <legend class="visually-hidden">How did you sleep?</legend>
+                  <div class="row dash-pills-row">
+                    <label class="dash-pill-choice"><input type="radio" name="sleepQuality" value="Well" /> Well</label>
+                    <label class="dash-pill-choice"><input type="radio" name="sleepQuality" value="Okay" /> Okay</label>
+                    <label class="dash-pill-choice"><input type="radio" name="sleepQuality" value="Restless" /> Restless</label>
+                    <label class="dash-pill-choice"><input type="radio" name="sleepQuality" value="Hardly at all" /> Hardly at all</label>
+                  </div>
+                </fieldset>
+              </div>
+            </div>
+
+            <div class="dash-form-grid">
+              <fieldset class="field">
+                <legend>How stressful was today? <span class="muted small dash-legend-hint">(1 calm to 5 very stressful)</span></legend>
+                <div class="row dash-pills-row">
+                  <label class="dash-pill-choice"><input type="radio" name="stressLevel" value="1" /> 1, calm</label>
+                  <label class="dash-pill-choice"><input type="radio" name="stressLevel" value="2" /> 2</label>
+                  <label class="dash-pill-choice"><input type="radio" name="stressLevel" value="3" /> 3</label>
+                  <label class="dash-pill-choice"><input type="radio" name="stressLevel" value="4" /> 4</label>
+                  <label class="dash-pill-choice"><input type="radio" name="stressLevel" value="5" /> 5, very stressful</label>
+                </div>
+              </fieldset>
+              <fieldset class="field">
+                <legend>What was part of your day? <span class="muted small dash-legend-hint">(choose any that apply)</span></legend>
+                <div class="row dash-pills-row">
+                  <label class="dash-pill-choice"><input type="checkbox" name="activities" value="Exercise" /> Exercise</label>
+                  <label class="dash-pill-choice"><input type="checkbox" name="activities" value="Time outdoors" /> Time outdoors</label>
+                  <label class="dash-pill-choice"><input type="checkbox" name="activities" value="Breathing or meditation" /> Breathing or meditation</label>
+                  <label class="dash-pill-choice"><input type="checkbox" name="activities" value="Time with others" /> Time with others</label>
+                  <label class="dash-pill-choice"><input type="checkbox" name="activities" value="Study or work pressure" /> Study or work pressure</label>
+                  <label class="dash-pill-choice"><input type="checkbox" name="activities" value="Late screen time" /> Late screen time</label>
+                  <label class="dash-pill-choice"><input type="checkbox" name="activities" value="A lot of coffee or tea" /> A lot of coffee or tea</label>
+                </div>
+              </fieldset>
+            </div>
+
+            <div class="field">
+              <label for="formNote">Anything you want to remember?</label>
+              <textarea id="formNote" rows="3" maxlength="5000" placeholder="Optional reflection on what shaped your mood, energy, or calm today."></textarea>
+            </div>
+            <div class="dash-submit-row">
+              <button id="formSave" class="btn btn-primary" type="submit">Save today</button>
+              <p id="formMessage" role="status"></p>
+            </div>
+          </form>
+        </section>
+
+        <div class="dash-charts-grid">
+          <section class="card dash-chart-card stack" aria-labelledby="sleepMoodHeading">
+            <div class="dash-card-head">
+              <div>
+                <h2 id="sleepMoodHeading" class="card-title">Sleep and mood</h2>
+                <p class="muted small">Hours slept alongside daily mood score from your own entries</p>
+              </div>
+              <div class="dash-legend" aria-hidden="true">
+                <span class="dash-legend-item"><span class="dash-legend-dot is-a"></span> Mood (1–10)</span>
+                <span class="dash-legend-item"><span class="dash-legend-dot is-b"></span> Sleep (hours)</span>
+              </div>
+            </div>
+            <div id="sleepMoodChart" class="stack dash-chart-frame"></div>
+          </section>
+          <section class="card dash-chart-card stack" aria-labelledby="sentimentHeading">
+            <div class="dash-card-head">
+              <div>
+                <h2 id="sentimentHeading" class="card-title">Tone of your messages, last 7 days</h2>
+                <p class="muted small">A word count guesses whether your words sound positive or negative. It can be wrong.</p>
+              </div>
+              <div class="dash-legend" aria-hidden="true">
+                <span class="dash-legend-item"><span class="dash-legend-dot is-a"></span> Tone (−1 to +1)</span>
+              </div>
+            </div>
+            <div id="sentimentChart" class="stack dash-chart-frame"></div>
+          </section>
+        </div>
+
+        <div class="dash-lower-grid">
+          <section class="card dash-pattern-card stack" aria-labelledby="patternHeading">
+            <div class="dash-card-head">
+              <div>
+                <h2 id="patternHeading" class="card-title">Patterns in your entries</h2>
+                <p class="muted small">Do you notice a pattern in how your daily rhythm shapes how you feel?</p>
+              </div>
+            </div>
+            <ul id="patternList" class="list dash-pattern-list"></ul>
+            <div class="dash-chips-block">
+              <p class="muted small">Tap a starter prompt to edit and save as your own note:</p>
+              <div id="patternChipsRow" class="row dash-chips-row">
+                <button type="button" class="dash-pattern-chip" data-pattern="Less sleep seems to affect my mood the next morning">Less sleep affects my morning mood</button>
+                <button type="button" class="dash-pattern-chip" data-pattern="Days with breathing or meditation feel calmer">Breathing days feel calmer</button>
+                <button type="button" class="dash-pattern-chip" data-pattern="Late screen time makes it harder to wind down">Late screen time disrupts rest</button>
+                <button type="button" class="dash-pattern-chip" data-pattern="Spending time with others helps steady my mood">Time with others helps</button>
+              </div>
+            </div>
             <form id="patternForm" class="stack" method="dialog">
               <div class="field">
                 <label for="patternInput">Have you noticed something yourself?</label>
-                <input id="patternInput" type="text" maxlength="1000" autocomplete="off" />
+                <div class="dash-pattern-input-row">
+                  <input id="patternInput" type="text" maxlength="1000" autocomplete="off" placeholder="Write a personal observation to save in your notes…" />
+                  <button id="patternSave" class="btn btn-secondary" type="submit">Save my note</button>
+                </div>
               </div>
-              <div><button id="patternSave" class="btn btn-secondary" type="submit">Save my note</button></div>
               <p id="patternMessage" role="status"></p>
             </form>
           </section>
@@ -347,14 +420,14 @@
           </section>
         </div>
 
-        <section class="card stack" aria-labelledby="logsHeading">
+        <section class="card dash-history-card stack" aria-labelledby="logsHeading">
           <div class="view-head">
             <h2 id="logsHeading" class="card-title">My check-ins</h2>
-            <p id="logsCount" class="muted small"></p>
+            <span id="logsCount" class="pill pill-info"></span>
           </div>
           <p id="logsEmpty" class="empty">No check-ins to show yet.</p>
           <div class="table-wrap" tabindex="0" role="group" aria-labelledby="logsHeading">
-            <table class="table">
+            <table class="table dash-table">
               <caption class="visually-hidden">Your saved check-ins, newest first</caption>
               <thead>
                 <tr>

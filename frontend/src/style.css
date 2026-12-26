@@ -698,14 +698,269 @@ ul.steps { list-style: none; }
 
 .chart { width: 100%; }
 .chart svg { display: block; height: auto; }
-.chart-axis { stroke: var(--border-medium); }
+.chart-axis { stroke: var(--border-medium); stroke-dasharray: 4 4; }
 .chart-label { fill: var(--text-muted); font-size: 12px; }
-.chart-legend { font-weight: 600; }
-.chart-line { stroke-width: 2.5; stroke-linejoin: round; }
+.chart-legend { font-weight: 600; font-size: 0.9rem; color: var(--text-muted); }
+.chart-line { stroke-width: 2.75; stroke-linecap: round; stroke-linejoin: round; }
 .chart-line.series-a { stroke: var(--indigo-500); }
 .chart-line.series-b { stroke: var(--teal-600); }
+.chart-dot { stroke: var(--bg-card); stroke-width: 2; }
 .chart-dot.series-a { fill: var(--indigo-500); }
 .chart-dot.series-b { fill: var(--teal-600); }
+
+/* ---------- Longitudinal Mood Dashboard ---------- */
+
+.dash-view { gap: 1.35rem; }
+
+.dash-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.85rem;
+}
+
+.dash-head p { margin-top: 0.25rem; max-width: 52rem; }
+
+.dash-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--indigo-border);
+  border-left: 4px solid var(--indigo-500);
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, var(--indigo-subtle), var(--teal-subtle));
+}
+
+.dash-banner-badge {
+  align-self: flex-start;
+  padding: 0.15rem 0.6rem;
+  border-radius: var(--radius-full);
+  background: var(--bg-card);
+  border: 1px solid var(--indigo-border);
+  color: var(--indigo-600);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.dash-banner-text {
+  font-size: 0.92rem;
+  color: var(--text-main);
+}
+
+.dash-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 1rem;
+}
+
+.dash-kpi-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 1.15rem 1.2rem;
+  border-top: 3px solid var(--indigo-500);
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.dash-kpi-card:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-lg);
+}
+
+.dash-kpi-sleep { border-top-color: var(--teal-600); }
+.dash-kpi-streak { border-top-color: var(--emerald-600); }
+.dash-kpi-state { border-top-color: var(--indigo-600); }
+
+.dash-kpi-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.dash-kpi-card .kpi {
+  font-size: 1.75rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.dash-kpi-state-val { font-size: 1.25rem !important; }
+.dash-kpi-state-val[data-state="VENTRAL_VAGAL"] { color: var(--emerald-600); }
+.dash-kpi-state-val[data-state="SYMPATHETIC"] { color: var(--amber-600); }
+.dash-kpi-state-val[data-state="DORSAL_VAGAL"] { color: var(--indigo-600); }
+
+.dash-checkin-card,
+.dash-chart-card,
+.dash-pattern-card,
+.dash-history-card {
+  padding: 1.35rem;
+}
+
+.dash-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6rem 1rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.dash-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 1.25rem;
+}
+
+.dash-mood-box {
+  padding: 1rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-page);
+}
+
+.dash-label-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.dash-label-row label { font-weight: 600; }
+
+.dash-sleep-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.dash-sleep-row input[type="number"] { max-width: 9rem; }
+.dash-unit { white-space: nowrap; }
+.dash-sub-fieldset { margin-top: 0.35rem; }
+.dash-legend-hint { font-weight: 400; }
+
+.dash-pills-row { gap: 0.45rem; }
+
+.dash-pill-choice {
+  min-height: 2.25rem !important;
+  padding: 0.3rem 0.7rem !important;
+  border-radius: var(--radius-full) !important;
+  border-color: var(--border-medium) !important;
+  font-size: 0.875rem;
+  transition: background var(--transition-fast), border-color var(--transition-fast);
+}
+
+.dash-pill-choice:hover {
+  background: var(--bg-secondary);
+  border-color: var(--indigo-500) !important;
+}
+
+.dash-submit-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.dash-submit-row p:empty { display: none; }
+
+.dash-charts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  gap: 1rem;
+  align-items: stretch;
+}
+
+.dash-lower-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+
+.dash-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.dash-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-weight: 600;
+}
+
+.dash-legend-dot {
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: var(--radius-full);
+}
+
+.dash-legend-dot.is-a { background: var(--indigo-500); }
+.dash-legend-dot.is-b { background: var(--teal-600); }
+
+.dash-chart-frame {
+  padding: 0.9rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-page);
+}
+
+.dash-pattern-list { gap: 0.5rem; }
+.dash-pattern-list li.note { border-bottom: 0; }
+.dash-pattern-list li.empty { padding: 0.4rem 0; border-bottom: 0; }
+
+.dash-chips-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.dash-chips-row { gap: 0.45rem; }
+
+.dash-pattern-chip {
+  padding: 0.38rem 0.78rem;
+  border: 1px solid var(--indigo-border);
+  border-radius: var(--radius-full);
+  background: var(--indigo-subtle);
+  color: var(--indigo-600);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--transition-fast), border-color var(--transition-fast);
+}
+
+.dash-pattern-chip:hover {
+  background: var(--bg-card);
+  border-color: var(--indigo-500);
+}
+
+.dash-pattern-input-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.dash-pattern-input-row input { flex: 1 1 14rem; }
+
+.pill:empty { display: none; }
+.dash-table tbody tr:hover { background: var(--bg-page); }
+.dash-table thead th {
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
 
 /* ---------- Exercises and breathing ---------- */
 
