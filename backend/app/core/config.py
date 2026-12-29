@@ -60,6 +60,8 @@ class Settings:
     openai_base_url: str = field(default_factory=lambda: _env("OPENAI_BASE_URL", "https://api.openai.com/v1"))
     gemini_api_key: str = field(default_factory=lambda: _env("GEMINI_API_KEY"))
     gemini_model: str = field(default_factory=lambda: _env("GEMINI_MODEL", "gemini-2.0-flash"))
+    anthropic_api_key: str = field(default_factory=lambda: _env("ANTHROPIC_API_KEY"))
+    anthropic_model: str = field(default_factory=lambda: _env("ANTHROPIC_MODEL", "claude-3-5-haiku-20241022"))
     local_llm_base_url: str = field(default_factory=lambda: _env("LOCAL_LLM_BASE_URL"))
     local_llm_model: str = field(default_factory=lambda: _env("LOCAL_LLM_MODEL", "llama3.2"))
     llm_timeout_seconds: float = field(default_factory=lambda: float(_env("LLM_TIMEOUT_SECONDS", "15")))
@@ -125,6 +127,8 @@ class Settings:
             providers.append("openai")
         if self.gemini_api_key:
             providers.append("gemini")
+        if self.anthropic_api_key:
+            providers.append("anthropic")
         if self.local_llm_base_url:
             providers.append("local")
         providers.append("rules")
