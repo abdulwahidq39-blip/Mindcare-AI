@@ -3,6 +3,7 @@
 Supports:
 - OpenAI (`OPENAI_API_KEY`, OpenAI-compatible Chat Completions + SSE)
 - Gemini (`GEMINI_API_KEY`, Google Generative Language API + SSE)
+- Anthropic Claude (`ANTHROPIC_API_KEY`, Messages API + SSE)
 - Local models (`LOCAL_LLM_BASE_URL`, e.g., Ollama/vLLM OpenAI-compatible endpoint)
 - Honest RuleBasedFallback (zero external calls, works offline, never pretends to be an LLM)
 
@@ -274,6 +275,87 @@ class GeminiProvider(BaseLLMProvider):
         yield StreamChunk(delta="", done=True, provider=self.name, model=self.model)
 
 
+class AnthropicProvider(BaseLLMProvider):
+    """Anthropic Claude Messages API adapter (supports generate & SSE streaming)."""
+
+    def __init__(self, *, api_key: str, model: str, timeout: float, max_retries: int) -> None:
+        self.name = "anthropic"
+        self.api_key = api_key
+        self.model = model
+        self.timeout = timeout
+        self.max_retries = max_retries
+
+    def _headers(self) -> Dict[str, str]:
+        return {
+            "x-api-key": self.api_key,
+            "anthropic-version": "2023-06-01",
+            "Content-Type": "application/json",
+        }
+
+    def _payload(self, messages: List[Dict[str, str]], system_prompt: str, stream: bool) -> Dict[str, Any]:
+        return {
+            "model": self.model,
+            "system": system_prompt,
+            "messages": [{"role": m["role"], "content": m["content"]} for m in messages],
+            "temperature": 0.65,
+            "max_tokens": 500,
+            "stream": stream,
+        }
+
+    async def generate(self, messages: List[Dict[str, str]], system_prompt: str) -> LLMResponse:
+        url = "https://api.anthropic.com/v1/messages"
+        start = time.perf_counter()
+        last_err: Optional[str] = None
+        for attempt in range(self.max_retries + 1):
+            try:
+                async with httpx.AsyncClient(timeout=self.timeout) as client:
+                    res = await client.post(url, headers=self._headers(), json=self._payload(messages, system_prompt, False))
+                    if res.status_code >= 500 or res.status_code == 429:
+                        raise httpx.HTTPStatusError(f"HTTP {res.status_code}", request=res.request, response=res)
+                    res.raise_for_status()
+                    data = res.json()
+                    text = "".join(block.get("text", "") for block in data.get("content", []) if block.get("type") == "text").strip()
+                    usage = data.get("usage") or {}
+                    return LLMResponse(
+                        text=text,
+                        provider=self.name,
+                        model=self.model,
+                        prompt_tokens=int(usage.get("input_tokens") or 0),
+                        completion_tokens=int(usage.get("output_tokens") or 0),
+                        latency_ms=round((time.perf_counter() - start) * 1000, 1),
+                    )
+            except Exception as exc:
+                last_err = type(exc).__name__
+                logger.warning("Anthropic attempt %d failed: %s", attempt + 1, last_err)
+                if attempt < self.max_retries:
+                    await asyncio.sleep(0.4 * (attempt + 1))
+        raise RuntimeError(f"anthropic unavailable ({last_err})")
+
+    async def stream(self, messages: List[Dict[str, str]], system_prompt: str) -> AsyncIterator[StreamChunk]:
+        url = "https://api.anthropic.com/v1/messages"
+        async with httpx.AsyncClient(timeout=self.timeout) as client:
+            async with client.stream(
+                "POST", url, headers=self._headers(), json=self._payload(messages, system_prompt, True)
+            ) as res:
+                res.raise_for_status()
+                async for line in res.aiter_lines():
+                    if not line.startswith("data:"):
+                        continue
+                    raw = line[5:].strip()
+                    if not raw:
+                        continue
+                    try:
+                        event = json.loads(raw)
+                        if event.get("type") != "content_block_delta":
+                            continue
+                        delta = event.get("delta", {}).get("text") or ""
+                    except (ValueError, KeyError, IndexError):
+                        continue
+                    if delta:
+                        yield StreamChunk(delta=delta, done=False, provider=self.name, model=self.model)
+        yield StreamChunk(delta="", done=True, provider=self.name, model=self.model)
+
+
 class RuleBasedProvider(BaseLLMProvider):
     """Honest, context-aware deterministic responder used when no external LLM is enabled or allowed."""
 
@@ -357,9 +439,16 @@ class LLMGateway:
                     timeout=self.settings.llm_timeout_seconds,
                     max_retries=self.settings.llm_max_retries,
                 )
+            if name == "anthropic" and self.settings.anthropic_api_key:
+                return AnthropicProvider(
+                    api_key=self.settings.anthropic_api_key,
+                    model=self.settings.anthropic_model,
+                    timeout=self.settings.llm_timeout_seconds,
+                    max_retries=self.settings.llm_max_retries,
+                )
             return None
 
-        order = [choice] if choice in ("openai", "gemini", "local") else ["openai", "gemini", "local"]
+        order = [choice] if choice in ("openai", "gemini", "anthropic", "local") else ["openai", "gemini", "anthropic", "local"]
         for name in order:
             provider = _make(name)
             if provider is not None:

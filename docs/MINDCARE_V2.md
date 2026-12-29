@@ -33,7 +33,7 @@ npm --prefix frontend test
 - **`backend/` (FastAPI Modular Monolith, port `8010`)**
   - **22 SQLAlchemy Entities + Alembic (`backend/alembic/`)**: users, consent_records, conversations, messages, conversation_summaries, mental_state_snapshots, reported_symptoms, emotional_observations, triggers, assessments, assessment_results, interventions, intervention_sessions, support_resources, resource_feedback, mood_entries, progress_records, crisis_events, clinician_profiles, clinician_assignments, care_plans, audit_logs.
   - **Optional Fernet Field Encryption**: set `DATA_ENCRYPTION_KEY` in `.env` to encrypt sensitive text columns at rest.
-  - **Multi-Provider LLM Abstraction (`app/services/llm_providers.py`)**: OpenAI, Gemini, local OpenAI-compatible servers (e.g. Ollama), and an honest offline `rules` fallback — with SSE streaming, retries, timeouts, per-user rate limiting, token tracking, consent gating, and post-generation safety validation (`output_safety.py`).
+  - **Multi-Provider LLM Abstraction (`app/services/llm_providers.py`)**: OpenAI, Gemini, Anthropic Claude, local OpenAI-compatible servers (e.g. Ollama), and an honest offline `rules` fallback — with SSE streaming, retries, timeouts, per-user rate limiting, token tracking, consent gating, and post-generation safety validation (`output_safety.py`).
   - **3-Level Mental-State Intelligence (`app/services/mental_state_service.py`)**: Level 1 message analysis with `user_reported` / `ai_inferred` / `uncertain` provenance & evidence excerpts; Level 2 rolling session summaries; Level 3 user-editable longitudinal profile.
   - **Independent Crisis Layer (`app/services/crisis_service.py`)**: Directly reuses `services/shared/crisis_rules.py`, `crisis_words.py`, `helplines.json`, and `sensitive_topics.py`. LLMs can never override safety decisions.
   - **Reviewed RAG & Resources (`app/services/rag_service.py`)**: Curated education on nervous-system basics (non-prescriptive), CBT, sleep, gentle movement, optional external video search, and an authentic-only recovery stories library (zero fabricated testimonials).
@@ -45,7 +45,7 @@ npm --prefix frontend test
 ## Honest Limitations & Roadmap
 
 1. **No clinical validation yet:** Automated mental-state extraction and the optional BERT classifier have not been evaluated on prospective clinical datasets. Outputs are tentative self-reflection cues, never diagnoses.
-2. **External LLMs require keys & consent:** Without `OPENAI_API_KEY`, `GEMINI_API_KEY`, or `LOCAL_LLM_BASE_URL` (and user `external_llm_consent`), chat honestly runs on `rule-based-v2`.
+2. **External LLMs require keys & consent:** Without `OPENAI_API_KEY`, `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, or `LOCAL_LLM_BASE_URL` (and user `external_llm_consent`), chat honestly runs on `rule-based-v2`.
 3. **Recovery stories start empty:** By design, no fictional testimonials are included; populate `backend/app/data/recovery_stories.json` only with consent-verified, reviewed real stories.
 4. **Vector search:** Currently uses deterministic BM25/TF-IDF retrieval over SQLAlchemy; `pgvector` or ChromaDB can be plugged into `rag_service.py` as the knowledge base grows.
 5. **Notifications:** Currently in-app only; no external SMS/email gateway is wired.

@@ -22,7 +22,7 @@ class CreateConversationIn(BaseModel):
 
 class SendMessageIn(BaseModel):
     message: str = Field(min_length=1, max_length=5000)
-    provider: Optional[str] = Field(None, pattern="^(auto|openai|gemini|local|rules)$")
+    provider: Optional[str] = Field(None, pattern="^(auto|openai|gemini|anthropic|local|rules)$")
     mood_score: Optional[int] = Field(None, ge=1, le=10)
     distress_score: Optional[int] = Field(None, ge=1, le=10)
 

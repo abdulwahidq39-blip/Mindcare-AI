@@ -161,6 +161,7 @@ export function ChatScreen({ user, onAlert, onOpenExercise }) {
               <option value="rules">Built-in rules (offline)</option>
               <option value="openai">OpenAI (if configured &amp; consented)</option>
               <option value="gemini">Gemini (if configured &amp; consented)</option>
+              <option value="anthropic">Claude (if configured &amp; consented)</option>
               <option value="local">Local LLM (Ollama)</option>
             </select>
             <button type="button" className="btn btn-secondary btn-sm" onClick={newConv} disabled={streaming} title={streaming ? 'Wait for the current reply to finish' : undefined}>New chat</button>
